@@ -31,6 +31,7 @@ object FormMain: TFormMain
     ShowCaption = False
     ShowHint = True
     TabOrder = 0
+    ExplicitTop = 30
     ExplicitWidth = 1199
     object PanelLeft: TPanel
       Left = 0
@@ -428,7 +429,6 @@ object FormMain: TFormMain
     Width = 1201
     Height = 25
     HelpType = htKeyword
-    UseSystemFont = False
     ActionManager = ActionManager1
     Caption = 'ActionMainMenuBar1'
     Color = clMenuBar
@@ -437,7 +437,7 @@ object FormMain: TFormMain
     ColorMap.BtnSelectedFont = clBlack
     ColorMap.UnusedColor = clWhite
     Font.Charset = DEFAULT_CHARSET
-    Font.Color = clBlack
+    Font.Color = clWindowText
     Font.Height = -15
     Font.Name = 'Segoe UI'
     Font.Style = []
@@ -445,6 +445,7 @@ object FormMain: TFormMain
     ShowHint = True
     Spacing = 0
     ExplicitWidth = 1199
+    ExplicitHeight = 30
   end
   object DBGrid1: TLabeledDbGrid
     Left = 0

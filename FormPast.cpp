@@ -348,3 +348,9 @@ void __fastcall TFormPastNets::FilterEditChange(TObject* Sender)
 //---------------------------------------------------------------------------
 
 
+void __fastcall TFormPastNets::NetGridDblClick(TObject *Sender)
+{
+ ModalResult = mrOk;
+}
+//---------------------------------------------------------------------------
+

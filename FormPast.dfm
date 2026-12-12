@@ -173,6 +173,7 @@ object FormPastNets: TFormPastNets
     DataSource = DataSource4
     Options = [dgTitles, dgColumnResize, dgRowSelect, dgTitleClick, dgTitleHotTrack]
     TabOrder = 4
+    OnDblClick = NetGridDblClick
     OnTitleClick = NetGridTitleClick
     BoundLabel.Left = 16
     BoundLabel.Top = 0

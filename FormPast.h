@@ -86,6 +86,7 @@ class TFormPastNets : public TForm
 	void __fastcall BitBtnRefreshClick(TObject *Sender);
 	void __fastcall CheckBox1Click(TObject *Sender);
 	void __fastcall FilterEditChange(TObject *Sender);
+	void __fastcall NetGridDblClick(TObject *Sender);
   private: // User declarations
 	void __fastcall BestFitDBGridColumn(
 		TDBGrid* Grid, TColumn* Col, int MaxRowsToScan, int Padding);

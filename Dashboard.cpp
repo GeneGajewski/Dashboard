@@ -25,9 +25,9 @@
 // ---------------------------------------------------------------------------
 #include <Vcl.Styles.hpp>
 #include <Vcl.Themes.hpp>
-USEFORM("UpdateInfo.cpp", UpdInfo);
 USEFORM("Preferences.cpp", FormPrefs);
 USEFORM("MainForm.cpp", FormMain);
+USEFORM("UpdateInfo.cpp", UpdInfo);
 USEFORM("ABOUT.cpp", AboutBox);
 USEFORM("FormPast.cpp", FormPastNets);
 USEFORM("FormActive.cpp", FormActiveNets);

@@ -16,7 +16,7 @@
  *   Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
- //---------------------------------------------------------------------------
+//---------------------------------------------------------------------------
 
 #ifndef XMLCheckinH
 #define XMLCheckinH
@@ -28,28 +28,24 @@
 
 // fast xmllite 'pull' parser for net logger 'checkin' records
 
-
 // This object parses XML responses and works for both 'Active and 'Past' nets checkins. A user call back
 // is fired for each complete 'checkin' record - it receives a std::map of Name/Value pairs representing
 // the parsed record.
 
-
-class XML_Checkin_Machine {
-
-public:
-    typedef std::map<String, String> NamedValues;
-
-       enum State { Unk,
+class XML_Checkin_Machine
+{
+  public:
+    enum State
+    {
+        Unk,
         Header,
         CheckinList,
-        Checkin};
+        Checkin
+    };
 
-
+    using NamedValues = std::map<String, String>;
     using Callback = std::function<void(State _state, NamedValues&)>;
-
-private:
-
-
+  private:
     String element, text;
 
     State state; // nesting level
@@ -73,16 +69,10 @@ private:
     void Element(const String& str);
     void EndElement(const String& str);
     void Text(const String& str);
-
-public:
-
-    explicit XML_Checkin_Machine(Callback cb)
-        : state(Unk)
-        , Fcb(cb)
-    {
-    }
-   void Execute(const TBytes& bytes);
+  public:
+    explicit XML_Checkin_Machine(Callback cb) : state(Unk), Fcb(cb) {}
+    void Execute(const TBytes& bytes);
 };
 
-
 #endif
+
