@@ -26,7 +26,7 @@
 #pragma package(smart_init)
 #pragma link "Vcl.LabeledDBCtrls"
 #pragma resource "*.dfm"
-TFormActiveNets* FormActiveNets;
+TFormActiveNets *FormActiveNets;
 
 #include <map>
 #include <vector>
@@ -37,17 +37,19 @@ TFormActiveNets* FormActiveNets;
 #include <System.dateutils.hpp>
 #include "log.h"
 
-#define NETLIST_SECONDS 60 // check for new nets no more than once a minute
+#define NETLIST_SECONDS 60  // check for new nets no more than once a minute
 
 // where to get REST data
 
-static const char* BaseUrl = "https://www.netlogger.org/api";
-static const char* ResourceStr = "GetActiveNets.php";
+static const char *BaseUrl = "https://www.netlogger.org/api";
+static const char *ResourceStr = "GetActiveNets.php";
 
 // make grid column width match content width + padding
 
-void __fastcall TFormActiveNets::BestFitDBGridColumn(
-    TDBGrid* Grid, TColumn* Col, int MaxRowsToScan /*0 = all*/, int Padding /*pixels*/)
+void __fastcall TFormActiveNets::BestFitDBGridColumn(TDBGrid *Grid,
+                                                     TColumn *Col,
+                                                     int MaxRowsToScan /*0 = all*/,
+                                                     int Padding /*pixels*/)
 {
     if (!Grid || !Col || !Col->Field)
     {
@@ -55,7 +57,8 @@ void __fastcall TFormActiveNets::BestFitDBGridColumn(
         return;
     }
 
-    TDataSet* DS = Col->Field->DataSet;
+    TDataSet *DS = Col->Field->DataSet;
+
     if (!DS || !DS->Active)
     {
         LogError("!DS || DS->Active = false");
@@ -87,7 +90,7 @@ void __fastcall TFormActiveNets::BestFitDBGridColumn(
 
             while (!DS->Eof)
             {
-                UnicodeString s = Col->Field->DisplayText; // formatted display text
+                UnicodeString s = Col->Field->DisplayText;  // formatted display text
                 int w = Grid->Canvas->TextWidth(s);
                 if (w > maxW)
                     maxW = w;
@@ -98,7 +101,8 @@ void __fastcall TFormActiveNets::BestFitDBGridColumn(
 
                 DS->Next();
             }
-        } __finally
+        }
+        __finally
         {
             if (DS->BookmarkValid(bm))
                 DS->GotoBookmark(bm);
@@ -106,17 +110,21 @@ void __fastcall TFormActiveNets::BestFitDBGridColumn(
         }
 
         Col->Width = maxW + Padding;
-    } __finally
+    }
+    __finally
     {
         Grid->Canvas->Font->Assign(oldFont.get());
     }
 }
 
 //---------------------------------------------------------------------------
-__fastcall TFormActiveNets::TFormActiveNets(TComponent* Owner) : TForm(Owner) {}
+__fastcall TFormActiveNets::TFormActiveNets(TComponent *Owner)
+    : TForm(Owner)
+{
+}
 //---------------------------------------------------------------------------
 
-void __fastcall TFormActiveNets::FormCreate(TObject* Sender)
+void __fastcall TFormActiveNets::FormCreate(TObject *Sender)
 {
     LogInfo("Initializing TActiveNets form.");
     FDMemTab->Open();
@@ -143,70 +151,97 @@ void TFormActiveNets::LoadActiveNets()
         // run request in a background thread - let completion handler run in bg also
         RESTRequest->ExecuteAsync(
             [this]() {
-                LogInfo("FrmActive CompletionHandler");
-                int Status = RESTResponse->StatusCode;
-                if (Status != 200)
+            LogInfo("FrmActive CompletionHandler");
+            int Status = RESTResponse->StatusCode;
+            if (Status != 200)
+            {
+                LogWarn("REST Status Code: " + IntToStr(Status));
+
+                ActivityIndicator1->Animate = false;
+                NetGrid->Visible = true;
+                NetGrid->Enabled = true;
+
+                ShowMessage("Unable to retrieve the active nets list.\n"
+                            "HTTP status: " +
+                            IntToStr(Status));
+
+                return;
+            }
+
+            bool Success{false};
+
+            try
+            {
+                FDMemTab->DisableControls();
+                FDMemTab->EmptyDataSet();
+
+                // post a record to the mem table
+
+                auto callback = [&](XML_Nets_Machine::NamedValues &vals)
                 {
-                    LogWarn("REST Status Code: " + IntToStr(Status));
-                    return;
-                }
+                    FDMemTab->Append();
+                    for (auto Item : vals)
+                    {
+                        TField *field = FDMemTab->FieldByName(Item.first);
 
-                try
-                {
-                    FDMemTab->DisableControls();
-                    FDMemTab->EmptyDataSet();
-
-                    // post a record to the mem table
-
-                    auto callback = [&](XML_Nets_Machine::NamedValues& vals) {
-                        FDMemTab->Append();
-                        for (auto Item : vals)
+                        if (!field)  // huh?
                         {
-                            TField* field = FDMemTab->FieldByName(Item.first);
-
-                            if (!field) // huh?
-                            {
-                                LogError(Item.first + " field is unknown.");
-                                continue;
-                            }
-
-                            if (field->DataType == TFieldType::ftBoolean)
-                                field->Value = (Item.second == "Y" ? true : false);
-                            else
-                                field->Value = Item.second;
+                            LogError(Item.first + " field is unknown.");
+                            continue;
                         }
-                        FDMemTab->Post();
-                    };
 
-                    // our xml processor
-                    XML_Nets_Machine machine(callback);
+                        if (field->DataType == TFieldType::ftBoolean)
+                            field->Value = (Item.second == "Y" ? true : false);
+                        else
+                            field->Value = Item.second;
+                    }
+                    FDMemTab->Post();
+                };
 
-                    // do it
-                    FDMemTab->BeginBatch();
-                    machine.Execute(RESTResponse->RawBytes);
-                    FDMemTab->EndBatch();
+                // our xml processor
+                XML_Nets_Machine machine(callback);
 
-                } catch (Exception& e)
-                {
-                    LogExcept(&e);
-                    FDMemTab->Cancel();
-                    FDMemTab->EndBatch();
-                }
+                // do it
+                FDMemTab->BeginBatch();
+                machine.Execute(RESTResponse->RawBytes);
+                FDMemTab->EndBatch();
+                Success = true;
+            }
+            catch (Exception &e)
+            {
+                LogExcept(&e);
+                FDMemTab->Cancel();
+                FDMemTab->EndBatch();
+            }
 
-                // do final gui stuff in the main thread
-                TThread::Queue(nullptr, [this]() { PostProcessActive(); });
+            if (Success)  // Everything went ok so update the check time
+                LastCheck = GetTime();
+
+            PostProcessActive();
             },
-            false, true,
+            //            false, true,
+            true, true,
             [this](TObject* AObject) { // completion_error handler ...
-                Exception* e = dynamic_cast<Exception*>(AObject);
-                LogError(e->Message);
-                TThread::Queue(nullptr, [this]() {
-                    Close();
-                    Beep();
-                });
-            });
+            Exception *e = dynamic_cast<Exception *>(AObject);
 
-    } catch (Exception& e)
+            String ErrorMessage = e ? e->Message : "Unknown REST exception.";
+            LogError(ErrorMessage);
+
+            TThread::Queue(nullptr,
+                           [this, ErrorMessage]()
+                           {
+                               ActivityIndicator1->Animate = false;
+
+                               ShowMessage("Unable to retrieve the active nets list.\n\n"
+                                           "Network error: " +
+                                           ErrorMessage);
+
+                               Close();
+                           });
+
+            });
+    }
+    catch (Exception &e)
     {
         LogExcept(&e);
     }
@@ -228,12 +263,12 @@ void __fastcall TFormActiveNets::PostProcessActive()
     FocusControl(NetGrid);
 }
 
-void __fastcall TFormActiveNets::FormShow(TObject* Sender)
+void __fastcall TFormActiveNets::FormShow(TObject *Sender)
 {
     // do I need to refresh?
 
     try
-    { // get new data
+    {  // get new data
         if (FDMemTab->RecordCount == 0 || SecondsBetween(GetTime(), LastCheck) > NETLIST_SECONDS)
         {
             ActivityIndicator1->Animate = true;
@@ -242,29 +277,31 @@ void __fastcall TFormActiveNets::FormShow(TObject* Sender)
             NetGrid->Enabled = false;
 
             LoadActiveNets();
-            LastCheck = GetTime(); // note the time
-        } else
-            FocusControl(NetGrid); // keep using current data
-    } catch (Exception& e)
+            //            LastCheck = GetTime(); // note the time
+        }
+        else
+            FocusControl(NetGrid);  // keep using current data
+    }
+    catch (Exception &e)
     {
         LogExcept(&e);
     }
 }
 //---------------------------------------------------------------------------
 
-void __fastcall TFormActiveNets::BitBtnOkClick(TObject* Sender)
+void __fastcall TFormActiveNets::BitBtnOkClick(TObject *Sender)
 {
     ModalResult = mrOk;
 }
 //---------------------------------------------------------------------------
 
-void __fastcall TFormActiveNets::NetGridDblClick(TObject* Sender)
+void __fastcall TFormActiveNets::NetGridDblClick(TObject *Sender)
 {
     ModalResult = mrOk;
 }
 //---------------------------------------------------------------------------
 
-void __fastcall TFormActiveNets::NetGridTitleClick(TColumn* Column)
+void __fastcall TFormActiveNets::NetGridTitleClick(TColumn *Column)
 {
     if (!Column || !Column->Field)
     {
@@ -275,7 +312,7 @@ void __fastcall TFormActiveNets::NetGridTitleClick(TColumn* Column)
     if (Column->Field->FieldKind != fkData)
     {
         LogWarn("FieldKind != fkData");
-        return; // ignore calculated/lookup/etc.
+        return;  // ignore calculated/lookup/etc.
     }
 
     const String f = Column->Field->FieldName;
@@ -286,21 +323,23 @@ void __fastcall TFormActiveNets::NetGridTitleClick(TColumn* Column)
     // Toggle ASC <-> DESC for the same field; otherwise sort ASC by the new field
     if (cur == fu)
     {
-        FDMemTab->IndexFieldNames = f + ":D"; // ASC -> DESC
+        FDMemTab->IndexFieldNames = f + ":D";  // ASC -> DESC
         Ascending = false;
-    } else
+    }
+    else
     {
         if (cur == (fu + ":D"))
-            FDMemTab->IndexFieldNames = f; // DESC -> ASC
+            FDMemTab->IndexFieldNames = f;  // DESC -> ASC
         else
-            FDMemTab->IndexFieldNames = f; // new column -> ASC
+            FDMemTab->IndexFieldNames = f;  // new column -> ASC
         Ascending = true;
     }
 }
 //---------------------------------------------------------------------------
 
-void __fastcall TFormActiveNets::NetGridSortedField(
-    TLabeledDbGrid* Sender, TField* Field, TCBSortOrder& Sorted)
+void __fastcall TFormActiveNets::NetGridSortedField(TLabeledDbGrid *Sender,
+                                                    TField *Field,
+                                                    TCBSortOrder &Sorted)
 {
     if (SameText(SortField, Field->DisplayName))
         Sorted = Ascending ? TCBSortOrder::soAscending : TCBSortOrder::soDescending;
@@ -320,7 +359,7 @@ void __fastcall TFormActiveNets::CenterIndicator()
 
 //---------------------------------------------------------------------------
 
-void __fastcall TFormActiveNets::FormResize(TObject* Sender)
+void __fastcall TFormActiveNets::FormResize(TObject *Sender)
 {
     CenterIndicator();
 }

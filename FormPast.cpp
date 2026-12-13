@@ -1,4 +1,4 @@
-﻿/*
+﻿                                                                                     /*
  *   Copyright (C) 2026 Gene Gajewski WG5ENE
  *
  *   This program is free software; you can redistribute it and/or modify
@@ -28,7 +28,7 @@
 #pragma link "Vcl.LabeledComCtrls"
 #pragma link "Vcl.LabeledCtrls"
 #pragma resource "*.dfm"
-TFormPastNets* FormPastNets;
+TFormPastNets *FormPastNets;
 
 #include <map>
 #include <vector>
@@ -41,14 +41,16 @@ TFormPastNets* FormPastNets;
 
 // where to get REST data
 
-static const char* BaseUrl = "https://www.netlogger.org/api";
-static const char* ResourceStr = "GetPastNets.php";
+static const char *BaseUrl = "https://www.netlogger.org/api";
+static const char *ResourceStr = "GetPastNets.php";
 
 //---------------------------------------------------------------------------
 // make grid column width match content width + padding
 
-void __fastcall TFormPastNets::BestFitDBGridColumn(
-    TDBGrid* Grid, TColumn* Col, int MaxRowsToScan /*0 = all*/, int Padding /*pixels*/)
+void __fastcall TFormPastNets::BestFitDBGridColumn(TDBGrid *Grid,
+                                                   TColumn *Col,
+                                                   int MaxRowsToScan /*0 = all*/,
+                                                   int Padding /*pixels*/)
 {
     if (!Grid || !Col || !Col->Field)
     {
@@ -56,7 +58,7 @@ void __fastcall TFormPastNets::BestFitDBGridColumn(
         return;
     }
 
-    TDataSet* DS = Col->Field->DataSet;
+    TDataSet *DS = Col->Field->DataSet;
     if (!DS || !DS->Active)
     {
         LogError("!DS || DS->Active = false");
@@ -88,7 +90,7 @@ void __fastcall TFormPastNets::BestFitDBGridColumn(
 
             while (!DS->Eof)
             {
-                UnicodeString s = Col->Field->DisplayText; // formatted display text
+                UnicodeString s = Col->Field->DisplayText;  // formatted display text
                 int w = Grid->Canvas->TextWidth(s);
                 if (w > maxW)
                     maxW = w;
@@ -99,7 +101,8 @@ void __fastcall TFormPastNets::BestFitDBGridColumn(
 
                 DS->Next();
             }
-        } __finally
+        }
+        __finally
         {
             if (DS->BookmarkValid(bm))
                 DS->GotoBookmark(bm);
@@ -107,7 +110,8 @@ void __fastcall TFormPastNets::BestFitDBGridColumn(
         }
 
         Col->Width = maxW + Padding;
-    } __finally
+    }
+    __finally
     {
         Grid->Canvas->Font->Assign(oldFont.get());
     }
@@ -115,11 +119,14 @@ void __fastcall TFormPastNets::BestFitDBGridColumn(
 
 //---------------------------------------------------------------------------
 
-__fastcall TFormPastNets::TFormPastNets(TComponent* Owner) : TForm(Owner) {}
+__fastcall TFormPastNets::TFormPastNets(TComponent *Owner)
+    : TForm(Owner)
+{
+}
 
 //---------------------------------------------------------------------------
 
-void __fastcall TFormPastNets::FormCreate(TObject* Sender)
+void __fastcall TFormPastNets::FormCreate(TObject *Sender)
 {
     LogInfo("Initializing TFormPastNets");
     FDMemTab->Open();
@@ -129,12 +136,17 @@ void __fastcall TFormPastNets::FormCreate(TObject* Sender)
 
 void __fastcall TFormPastNets::LoadPastNets(int Interval)
 {
+    if (FRequestInProgress)
+        return;
+
+    FRequestInProgress = true;
+    BitBtnOk->Enabled = false;
+
     try
     {
         LogInfo(String().sprintf(L"LoadPastNets: %d days", Interval));
         NetGrid->Enabled = false;
         ActivityIndicator1->Animate = true;
-
 
         // set REST request up
 
@@ -144,76 +156,127 @@ void __fastcall TFormPastNets::LoadPastNets(int Interval)
         RESTRequest->Params->AddItem("Interval", IntToStr(Interval), pkGETorPOST);
 
         String Like = edLike->Text.Trim();  // optional LIKE name filter
-        if(!Like.IsEmpty())
-            RESTRequest->Params->AddItem("NetNameLike", Like, pkGETorPOST);
 
+        if (!Like.IsEmpty())
+            RESTRequest->Params->AddItem("NetNameLike", Like, pkGETorPOST);
 
         RESTRequest->Response = RESTResponse;
 
         // use separate thread for completion lambda to keep UI happy
+
         LogInfo("FormPast RESTRequest");
 
-        RESTRequest->ExecuteAsync([this]() {
-            LogInfo("FormPast Completion Handler");
-            int Status = RESTResponse->StatusCode;
-            if (Status != 200)
+        RESTRequest->ExecuteAsync(
+            [this]()
             {
-                LogWarn("Status Code: " + IntToStr(Status));
-                return; // TODO: expound on this
-            }
+                LogInfo("FormPast Completion Handler");
+                int Status = RESTResponse->StatusCode;
 
-            try
-            {
-                // post a record to the mem table
-               FDMemTab->DisableControls();
-
-                if(FDMemTab->RecordCount > 0)
+                if (Status != 200)
                 {
-                    LogInfo("Deleteing " + IntToStr(FDMemTab->RecordCount) + " records");
-                    FDMemTab->EmptyDataSet();
+                    LogWarn("Status Code: " + IntToStr(Status));
+                    ActivityIndicator1->Animate = false;
+                    NetGrid->Enabled = true;
+
+                    ShowMessage("Unable to retrieve the past nets list.\n"
+                                "HTTP status: " +
+                                IntToStr(Status));
+                    FRequestInProgress = false;
+                    BitBtnOk->Enabled = true;
+                    return;
                 }
 
-                LogInfo("Building records");
-                FDMemTab->First();
+                try
+                {
+                    // post a record to the mem table
+                    FDMemTab->DisableControls();
 
-                auto callback = [&](XML_Nets_Machine::NamedValues& vals) {
-                    FDMemTab->Append();
-                    for (auto Item : vals)
+                    if (FDMemTab->RecordCount > 0)
                     {
-                        TField* field = FDMemTab->FieldByName(Item.first);
-
-                        if (!field) // huh?
-                            continue;
-
-                        if (field->DataType == TFieldType::ftBoolean)
-                            field->Value = (Item.second == "Y" ? true : false);
-                        else
-                            field->Value = Item.second;
+                        LogInfo("Deleteing " + IntToStr(FDMemTab->RecordCount) + " records");
+                        FDMemTab->EmptyDataSet();
                     }
-                    FDMemTab->Post();
-                };
 
-                // our xml processor
-                XML_Nets_Machine machine(callback);
+                    LogInfo("Building records");
+                    FDMemTab->First();
 
-                // do it
-                FDMemTab->BeginBatch();
-                machine.Execute(RESTResponse->RawBytes);
-                FDMemTab->EndBatch();
-                LogInfo(IntToStr(FDMemTab->RecordCount) + " records processed");
+                    auto callback = [&](XML_Nets_Machine::NamedValues &vals)
+                    {
+                        FDMemTab->Append();
+                        for (auto Item : vals)
+                        {
+                            TField *field = FDMemTab->FieldByName(Item.first);
 
-            } catch (Exception& e)
+                            if (!field)  // huh?
+                                continue;
+
+                            if (field->DataType == TFieldType::ftBoolean)
+                                field->Value = (Item.second == "Y" ? true : false);
+                            else
+                                field->Value = Item.second;
+                        }
+                        FDMemTab->Post();
+                    };
+
+                    // our xml processor
+                    XML_Nets_Machine machine(callback);
+
+                    // do it
+                    FDMemTab->BeginBatch();
+                    machine.Execute(RESTResponse->RawBytes);
+                    FDMemTab->EndBatch();
+                    LogInfo(IntToStr(FDMemTab->RecordCount) + " records processed");
+                }
+                catch (Exception &e)
+                {
+                    FDMemTab->Cancel();
+                    FDMemTab->EndBatch();
+                }
+
+                try
+                {
+                    PostProcessing();
+                }
+                catch (Exception &e)
+                {
+                    LogExcept(&e);
+                }
+                catch (const std::exception &e)
+                {
+                    LogError(String(e.what()));
+                }
+                FRequestInProgress = false;
+                BitBtnOk->Enabled = true;
+            },
+            true,
+            true,
+            [this](TObject *AObject)
             {
-                FDMemTab->Cancel();
-                FDMemTab->EndBatch();
-            }
+                Exception *e = dynamic_cast<Exception *>(AObject);
 
-            TThread::Queue(nullptr, [this]() { PostProcessing(); });
-        }, true);
+                String msg = e ? e->Message : "Unknown network error.";
 
-    } catch (Exception& e)
+                LogError("Past Nets REST request failed: " + msg);
+
+                TThread::Queue(nullptr,
+                               [this, msg]()
+                               {
+                                   ActivityIndicator1->Animate = false;
+                                   NetGrid->Enabled = true;
+                                   FRequestInProgress = false;
+
+                                   ShowMessage("Unable to retrieve the past nets list.\n" + msg);
+                               });
+            });
+    }
+    catch (Exception &e)
     {
+        FRequestInProgress = false;
+        BitBtnOk->Enabled = true;
         LogExcept(&e);
+
+        ActivityIndicator1->Animate = false;
+        NetGrid->Enabled = true;
     }
 }
 //---------------------------------------------------------------------------
@@ -227,19 +290,26 @@ void __fastcall TFormPastNets::PostProcessing()
     {
         for (int x = 0; x < NetGrid->Columns->Count; x++)
             BestFitDBGridColumn(NetGrid, NetGrid->Columns->Items[x], 200, 24);
-    } catch (Exception& e)
+    }
+    catch (Exception &e)
     {
         LogExcept(&e);
     }
+
     NetGrid->Enabled = true;
+
+    if (Visible && NetGrid->CanFocus())
+        FocusControl(NetGrid);
+
+    NetGrid->Update();
+
     ActivityIndicator1->Animate = false;
-    FocusControl(NetGrid);
     LogInfo("Post process complete");
     FDMemTab->EnableControls();
 }
 //---------------------------------------------------------------------------
 
-void __fastcall TFormPastNets::FormShow(TObject* Sender)
+void __fastcall TFormPastNets::FormShow(TObject *Sender)
 {
     try
     {
@@ -249,35 +319,41 @@ void __fastcall TFormPastNets::FormShow(TObject* Sender)
             Application->ProcessMessages();
             LoadPastNets(LabeledSpinEdit1->Value);
         }
-
-    } catch (Exception& e)
+    }
+    catch (Exception &e)
     {
         LogExcept(&e);
     }
 }
 //---------------------------------------------------------------------------
 
-void __fastcall TFormPastNets::BitBtnOkClick(TObject* Sender)
+void __fastcall TFormPastNets::BitBtnOkClick(TObject *Sender)
 {
+    if (FRequestInProgress || FDMemTab->IsEmpty())
+        return;
+
     ModalResult = mrOk;
 }
 
 //---------------------------------------------------------------------------
 
-void __fastcall TFormPastNets::OLDNetGridDblClick(TObject* Sender)
+void __fastcall TFormPastNets::OLDNetGridDblClick(TObject *Sender)
 {
+    if (FRequestInProgress || FDMemTab->IsEmpty())
+        return;
+
     ModalResult = mrOk;
 }
 
 //---------------------------------------------------------------------------
 // set the sort order for the clicked column
 
-void __fastcall TFormPastNets::NetGridTitleClick(TColumn* Column)
+void __fastcall TFormPastNets::NetGridTitleClick(TColumn *Column)
 {
     if (!Column || !Column->Field)
         return;
     if (Column->Field->FieldKind != fkData)
-        return; // ignore calculated/lookup/etc.
+        return;  // ignore calculated/lookup/etc.
 
     const String f = Column->Field->FieldName;
     SortField = f;
@@ -287,22 +363,22 @@ void __fastcall TFormPastNets::NetGridTitleClick(TColumn* Column)
     // Toggle ASC <-> DESC for the same field; otherwise sort ASC by the new field
     if (cur == fu)
     {
-        FDMemTab->IndexFieldNames = f + ":D"; // ASC -> DESC
+        FDMemTab->IndexFieldNames = f + ":D";  // ASC -> DESC
         Ascending = false;
-    } else
+    }
+    else
     {
         if (cur == (fu + ":D"))
-            FDMemTab->IndexFieldNames = f; // DESC -> ASC
+            FDMemTab->IndexFieldNames = f;  // DESC -> ASC
         else
-            FDMemTab->IndexFieldNames = f; // new column -> ASC
+            FDMemTab->IndexFieldNames = f;  // new column -> ASC
         Ascending = true;
     }
 }
 //---------------------------------------------------------------------------
 // set a column's graphical sort indicator
 
-void __fastcall TFormPastNets::NetGridSortedField(
-    TLabeledDbGrid* Sender, TField* Field, TCBSortOrder& Sorted)
+void __fastcall TFormPastNets::NetGridSortedField(TLabeledDbGrid *Sender, TField *Field, TCBSortOrder &Sorted)
 {
     if (SameText(SortField, Field->DisplayName))
         Sorted = Ascending ? TCBSortOrder::soAscending : TCBSortOrder::soDescending;
@@ -311,7 +387,7 @@ void __fastcall TFormPastNets::NetGridSortedField(
 }
 //---------------------------------------------------------------------------
 
-void __fastcall TFormPastNets::BitBtnRefreshClick(TObject* Sender)
+void __fastcall TFormPastNets::BitBtnRefreshClick(TObject *Sender)
 {
     LoadPastNets(LabeledSpinEdit1->Value);
 }
@@ -327,30 +403,29 @@ String FilterString(String text)
 //---------------------------------------------------------------------------
 // enable the filter
 
-void __fastcall TFormPastNets::CheckBox1Click(TObject* Sender)
+void __fastcall TFormPastNets::CheckBox1Click(TObject *Sender)
 {
     if (CheckBox1->Checked)
     {
         FDMemTab->Filter = FilterString(FilterEdit->Text);
         FDMemTab->Filtered = true;
-
-    } else
+    }
+    else
         FDMemTab->Filtered = false;
 }
 
 //---------------------------------------------------------------------------
 // update the filter
 
-void __fastcall TFormPastNets::FilterEditChange(TObject* Sender)
+void __fastcall TFormPastNets::FilterEditChange(TObject *Sender)
 {
     FDMemTab->Filter = FilterString(FilterEdit->Text);
 }
 //---------------------------------------------------------------------------
 
-
 void __fastcall TFormPastNets::NetGridDblClick(TObject *Sender)
 {
- ModalResult = mrOk;
+    ModalResult = mrOk;
 }
 //---------------------------------------------------------------------------
 

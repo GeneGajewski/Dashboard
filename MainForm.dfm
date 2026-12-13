@@ -31,8 +31,6 @@ object FormMain: TFormMain
     ShowCaption = False
     ShowHint = True
     TabOrder = 0
-    ExplicitTop = 30
-    ExplicitWidth = 1199
     object PanelLeft: TPanel
       Left = 0
       Top = 0
@@ -318,7 +316,6 @@ object FormMain: TFormMain
       Constraints.MinWidth = 349
       ShowCaption = False
       TabOrder = 1
-      ExplicitLeft = 850
       object PanelDate: TPanel
         Left = -2
         Top = 19
@@ -420,8 +417,6 @@ object FormMain: TFormMain
     Height = 19
     Panels = <>
     SimplePanel = True
-    ExplicitTop = 662
-    ExplicitWidth = 1199
   end
   object ActionMainMenuBar1: TActionMainMenuBar
     Left = 0
@@ -429,6 +424,7 @@ object FormMain: TFormMain
     Width = 1201
     Height = 25
     HelpType = htKeyword
+    UseSystemFont = False
     ActionManager = ActionManager1
     Caption = 'ActionMainMenuBar1'
     Color = clMenuBar
@@ -437,15 +433,13 @@ object FormMain: TFormMain
     ColorMap.BtnSelectedFont = clBlack
     ColorMap.UnusedColor = clWhite
     Font.Charset = DEFAULT_CHARSET
-    Font.Color = clWindowText
+    Font.Color = clBlack
     Font.Height = -15
     Font.Name = 'Segoe UI'
     Font.Style = []
     ParentShowHint = False
     ShowHint = True
     Spacing = 0
-    ExplicitWidth = 1199
-    ExplicitHeight = 30
   end
   object DBGrid1: TLabeledDbGrid
     Left = 0
@@ -462,6 +456,11 @@ object FormMain: TFormMain
     Options = [dgTitles, dgIndicator, dgColumnResize, dgColLines, dgRowLines, dgRowSelect, dgConfirmDelete, dgTitleClick, dgTitleHotTrack]
     ParentFont = False
     TabOrder = 3
+    TitleFont.Charset = DEFAULT_CHARSET
+    TitleFont.Color = clWindowText
+    TitleFont.Height = -12
+    TitleFont.Name = 'Segoe UI'
+    TitleFont.Style = []
     OnDrawColumnCell = DBGrid1DrawColumnCell
     OnDblClick = DBGrid1DblClick
     OnTitleClick = DBGrid1TitleClick
@@ -626,6 +625,18 @@ object FormMain: TFormMain
           item
             Items = <
               item
+                Action = actLiveNet
+                ShortCut = 16449
+              end
+              item
+                Action = ActPastNets
+                ShortCut = 16464
+              end>
+            Caption = '&Nets'
+          end
+          item
+            Items = <
+              item
                 Action = actAbout
               end
               item
@@ -640,18 +651,6 @@ object FormMain: TFormMain
                 Caption = 'Ch&eck Updates'
               end>
             Caption = '&Help'
-          end
-          item
-            Items = <
-              item
-                Action = actLiveNet
-                ShortCut = 16449
-              end
-              item
-                Action = ActPastNets
-                ShortCut = 16464
-              end>
-            Caption = '&Nets'
           end>
         ActionBar = ActionMainMenuBar1
       end>

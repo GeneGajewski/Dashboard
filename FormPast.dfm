@@ -29,7 +29,8 @@ object FormPastNets: TFormPastNets
       Top = 23
       Width = 75
       Height = 25
-      Kind = bkOK
+      Caption = 'OK'
+      Default = True
       NumGlyphs = 2
       TabOrder = 0
       OnClick = BitBtnOkClick

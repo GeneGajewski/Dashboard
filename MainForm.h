@@ -155,6 +155,7 @@ class TFormMain : public TForm
     bool Ascending;
     unsigned NewRecords;
     int Pointer;
+    bool FShuttingDown = false;
   public: // User declarations
 	__fastcall TFormMain(TComponent* Owner);
 	std::map<String, TColumn*> ColMap;

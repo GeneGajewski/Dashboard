@@ -26,20 +26,20 @@
 namespace Utility
 {
     // ctor for default executing module
-    WinVersionQuery::WinVersionQuery() : pBlock(NULL), lp_size(0), lp(NULL)
+    WinVersionQuery::WinVersionQuery() : pBlock(nullptr), lp_size(0), lp(nullptr)
     {
         const size_t MAXBUF = 1024;
         _TCHAR buffer[MAXBUF];
 
         memset(buffer, 0, sizeof(buffer));
-        DWORD modulename_size = GetModuleFileName(NULL, buffer, MAXBUF - 1);
+        DWORD modulename_size = GetModuleFileName(nullptr, buffer, MAXBUF - 1);
         modulename = buffer;
         GetpBlock();
     }
 
     // ctor for a specifically named file
     WinVersionQuery::WinVersionQuery(const wchar_t* _modulename) :
-        pBlock(NULL), lp_size(0), lp(NULL)
+        pBlock(nullptr), lp_size(0), lp(nullptr)
     {
         modulename = _modulename;
         GetpBlock();
@@ -67,10 +67,12 @@ namespace Utility
                     return true;
                 }
             }
+
             if (pBlock)
-                delete pBlock;
-            pBlock = NULL;
-            lp = NULL;
+                delete[] pBlock;
+
+            pBlock = nullptr;
+            lp = nullptr;
             lp_size = 0;
         }
         return false;
@@ -107,7 +109,7 @@ namespace Utility
     // number of language/codepage entries
     unsigned WinVersionQuery::LCPCount()
     {
-        return lp != NULL ? lp_size / sizeof(LANGANDCODEPAGE) : 0;
+        return lp != nullptr ? lp_size / sizeof(LANGANDCODEPAGE) : 0;
     }
 
     // return windows fixedfileinfo struct. Struct contents not valid if
@@ -131,7 +133,7 @@ namespace Utility
     WinVersionQuery::~WinVersionQuery()
     {
         if (pBlock)
-            delete pBlock;
+            delete[] pBlock;
     }
 
     // build string for VerQueryValue string-value query
@@ -195,6 +197,7 @@ namespace Utility
         {
             // bad string conversion - do nothing
         }
+
         if (list)
             delete list;
     }
@@ -234,6 +237,7 @@ namespace Utility
 
         if (list)
             delete list;
+
         return retval;
     }
 

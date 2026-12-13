@@ -25,7 +25,6 @@
 // TLabeledDBGrid provides a couple of enhancement over the
 // stock DBGrid component as is freely avaialble to use.
 
-
 #include <vcl.h>
 #pragma hdrstop
 
@@ -55,11 +54,12 @@
 #pragma link "Vcl.LabeledDBCtrls"
 #pragma resource "*.dfm"
 
-TFormMain* FormMain;
+TFormMain *FormMain;
 
 #include <cctype>
 #include <fstream>
 #include <iostream>
+#include <exception>
 
 #include "updateInfo.h"
 #include "Log.h"
@@ -67,7 +67,7 @@ TFormMain* FormMain;
 #include "FormActive.h"
 #include "FormPast.h"
 
-static const char* BaseUrl = "https://www.netlogger.org/api";
+static const char *BaseUrl = "https://www.netlogger.org/api";
 
 // -------- CodeSite Logger ------------------------------------------------------
 
@@ -83,8 +83,8 @@ static const char* BaseUrl = "https://www.netlogger.org/api";
 // Registry stuff -----------------------------------------------------------------
 
 #define REG_ROOT "Software\\WG5ENE\\DASHBOARD"
-static const char* PgmKey = REG_ROOT;
-static const char* FieldKey = REG_ROOT "\\Columns";
+static const char *PgmKey = REG_ROOT;
+static const char *FieldKey = REG_ROOT "\\Columns";
 
 // ------ An led font is included in the executable as a private windows resource -------------------
 
@@ -95,8 +95,8 @@ static const char* FieldKey = REG_ROOT "\\Columns";
 
 void __fastcall TFormMain::ExportCSV(String Filename)
 {
-    static const char* comma = ",";
-    static const char* quote = "\"";
+    static const char *comma = ",";
+    static const char *quote = "\"";
     std::wfstream strm;
 
     TBookmark bm = FDMemTable1->Bookmark;
@@ -118,7 +118,7 @@ retry:
             return;
         }
         LogInfo("User retries " + Filename);
-        goto retry; // heh!
+        goto retry;  // heh!
     }
 
     // write nicer Column Titles (instead of actual field names)
@@ -160,12 +160,14 @@ retry:
     FDMemTable1->Bookmark = bm;
 }
 //---------------------------------------------------------------------------
-__fastcall TFormMain::TFormMain(TComponent* Owner) : TForm(Owner) {}
-
+__fastcall TFormMain::TFormMain(TComponent *Owner)
+    : TForm(Owner)
+{
+}
 
 // ---- Once a second... ------------------------------------
 
-void __fastcall TFormMain::MasterTick(TObject* Sender)
+void __fastcall TFormMain::MasterTick(TObject *Sender)
 {
     UpdateClockDisplay();
 }
@@ -188,7 +190,7 @@ void __fastcall TFormMain::UpdateClockDisplay()
 
 //  User clicked on an entry - show QRZ.com page -------------------------------------------
 
-void __fastcall TFormMain::DBGrid1DblClick(TObject* Sender)
+void __fastcall TFormMain::DBGrid1DblClick(TObject *Sender)
 {
     String Callsign, Cmd;
 
@@ -196,7 +198,7 @@ void __fastcall TFormMain::DBGrid1DblClick(TObject* Sender)
     {
         Callsign = FDMemTable1->FieldByName("Callsign")->AsString;
 
-        if (Callsign.IsEmpty()) // huh?
+        if (Callsign.IsEmpty())  // huh?
         {
             LogInfo("Callsign field is empty.");
             return;
@@ -229,12 +231,13 @@ void __fastcall TFormMain::SaveDefaults()
 
         // lambda to write out a data column's particulars
 
-        auto writefield = [&](TColumn* col) {
+        auto writefield = [&](TColumn *col)
+        {
             Reg->OpenKey(FieldKey, false);
             Reg->OpenKey(col->FieldName, true);
             Reg->WriteBool("Visible", col->Visible);
 
-            col->Visible = true; // need  to do this here since the col width is
+            col->Visible = true;  // need  to do this here since the col width is
             // incorrectly reported as -1 when col is not visible
 
             Reg->WriteInteger("Width", col->Width);
@@ -258,7 +261,8 @@ void __fastcall TFormMain::SaveDefaults()
         Reg->WriteInteger("PollRate", RefreshRate);
         Reg->WriteString("Style", Vcl::Themes::TStyleManager::ActiveStyle->Name);
         Reg->CloseKey();
-    } catch (Exception* err)
+    }
+    catch (Exception *err)
     {
         LogExcept(err);
         // do nothing
@@ -270,7 +274,7 @@ void __fastcall TFormMain::SaveDefaults()
 void __fastcall TFormMain::LoadDefaults()
 {
     std::unique_ptr<TRegistry> Reg;
-    std::map<int, TColumn*> IndexingMap;
+    std::map<int, TColumn *> IndexingMap;
 
     try
     {
@@ -281,10 +285,11 @@ void __fastcall TFormMain::LoadDefaults()
         // lambda to read column data and update an index/column map for
         // later use in a *second* pass
 
-        auto readfield = [&](TColumn* Column) {
+        auto readfield = [&](TColumn *Column)
+        {
             Reg->OpenKeyReadOnly(FieldKey);
 
-            if (!Reg->KeyExists(Column->FieldName)) // unlikely, but
+            if (!Reg->KeyExists(Column->FieldName))  // unlikely, but
                 return;
 
             Reg->OpenKeyReadOnly(Column->FieldName);
@@ -323,8 +328,8 @@ void __fastcall TFormMain::LoadDefaults()
 
         for (auto Item : IndexingMap)
             Item.second->Index = Item.first;
-
-    } catch (Exception* err)
+    }
+    catch (Exception *err)
     {
         LogExcept(err);
     }
@@ -332,8 +337,10 @@ void __fastcall TFormMain::LoadDefaults()
 
 //--- close application properly -------------------------------------------------------
 
-void __fastcall TFormMain::FormClose(TObject* Sender, TCloseAction& Action)
+void __fastcall TFormMain::FormClose(TObject *Sender, TCloseAction &Action)
 {
+    FShuttingDown = true;
+
     RefreshTimer->Enabled = false;
     ClockTimer->Enabled = false;
     SaveDefaults();
@@ -348,6 +355,9 @@ void __fastcall TFormMain::FormClose(TObject* Sender, TCloseAction& Action)
 
 void __fastcall TFormMain::CheckinData()
 {
+    if (FShuttingDown)
+        return;
+
     try
     {
         // set up REST objs
@@ -365,7 +375,8 @@ void __fastcall TFormMain::CheckinData()
         else
         {
             RESTRequest1->Resource = "GetPastNetCheckins.php";
-            RESTRequest1->Params->AddItem("NetID", CurrentNetID, pkGETorPOST); // required param for past nets
+            RESTRequest1->Params->AddItem(
+                "NetID", CurrentNetID, pkGETorPOST);  // required param for past nets
         }
 
         // Would like to run completion handler in background thread but can't - if grid control is resized
@@ -378,13 +389,25 @@ void __fastcall TFormMain::CheckinData()
         FDMemTable1->DisableControls();
 
         RESTRequest1->ExecuteAsync(
-            [this]() {
+            [this]()
+            {
                 int Status = RESTResponse1->StatusCode;
                 LogInfo("CompletionHandler StatusCode: " + IntToStr(Status));
 
                 if (Status != 200)
                 {
+                    LogWarn("Checkin REST Status Code: " + IntToStr(Status));
+
                     FDMemTable1->EnableControls();
+
+                    StatusBar1->SimpleText = "Unable to refresh checkins. HTTP status: " + IntToStr(Status);
+
+                    if (!FShuttingDown && ActiveMode && !CurrentNet.IsEmpty())
+                    {
+                        RefreshTimer->Interval = RefreshRate * 1000;
+                        RefreshTimer->Enabled = true;
+                    }
+
                     return;
                 }
 
@@ -398,10 +421,11 @@ void __fastcall TFormMain::CheckinData()
 
                     // quick lambda to write record to mem table
 
-                    auto callback = [&](State state, NamedValues& vals) {
+                    auto callback = [&](State state, NamedValues &vals)
+                    {
                         if (state == State::Checkin)
                         {
-                            if (NewRecords == 0) // only clear on new records
+                            if (NewRecords == 0)  // only clear on new records
                                 FDMemTable1->EmptyDataSet();
 
                             NewRecords++;
@@ -409,9 +433,9 @@ void __fastcall TFormMain::CheckinData()
                             FDMemTable1->Append();
                             for (auto Item : vals)
                             {
-                                TField* field = FDMemTable1->FieldByName(Item.first);
+                                TField *field = FDMemTable1->FieldByName(Item.first);
 
-                                if (!field) // huh?
+                                if (!field)  // huh?
                                     continue;
 
                                 if (field->DataType == TFieldType::ftBoolean)
@@ -420,14 +444,16 @@ void __fastcall TFormMain::CheckinData()
                                     field->Value = Item.second;
                             }
                             FDMemTable1->Post();
-                        } else if (state == State::CheckinList)
+                        }
+                        else if (state == State::CheckinList)
                         {
                             auto iter = vals.find("Pointer");
                             if (iter != vals.end())
                             {
                                 Pointer = StrToInt(iter->second);
-//                                LogInfo("Pointer: " + iter->second);
-                            } else
+                                //                                LogInfo("Pointer: " + iter->second);
+                            }
+                            else
                                 Pointer = -1;
                             for (auto Item : vals)
                             {
@@ -455,8 +481,8 @@ void __fastcall TFormMain::CheckinData()
                             break;
                         FDMemTable1->Next();
                     }
-
-                } catch (Exception& e)
+                }
+                catch (Exception &e)
                 {
                     LogExcept(&e);
                     FDMemTable1->Cancel();
@@ -464,53 +490,119 @@ void __fastcall TFormMain::CheckinData()
                 }
                 TThread::Queue(nullptr, [this]() { PostProcessing(); });
             },
-            true, true,
-            [this](TObject* AObject) { // should never get to completionerror handler here...
-                Exception* e = dynamic_cast<Exception*>(AObject);
-                LogError(e->Message);
-            });
+            true,
+            true,
+            [this](TObject *AObject)
+            {
+                // should never get to completionerror handler here...
+                Exception *e = dynamic_cast<Exception *>(AObject);
 
-    } catch (Exception& e)
+                if (e)
+                    LogError(e->Message);
+                else
+                    LogError("Unknown REST asynchronous error");
+
+                FDMemTable1->EnableControls();
+
+                StatusBar1->SimpleText = "Unable to refresh checkins. Network error.";
+
+                if (!FShuttingDown && ActiveMode && !CurrentNet.IsEmpty())
+                {
+                    RefreshTimer->Interval = RefreshRate * 1000;
+                    RefreshTimer->Enabled = true;
+                }
+            });
+    }
+    catch (Exception &e)
     {
         LogExcept(&e);
+
         FDMemTable1->EnableControls();
+
+        StatusBar1->SimpleText = "Unable to refresh checkins. Network request failed.";
+
+        if (!FShuttingDown && ActiveMode && !CurrentNet.IsEmpty())
+        {
+            RefreshTimer->Interval = RefreshRate * 1000;
+            RefreshTimer->Enabled = true;
+        }
     }
 }
 
 void __fastcall TFormMain::PostProcessing()
 {
-    // set Grid column widths to match their content
-
-    if (NewRecords == 0 && FDMemTable1->RecordCount > 0) // typical new or past "Test" net entry with 0 checkins...
+    auto Recover = [this]()
     {
-        FDMemTable1->EmptyDataSet(); // clear old stuff if needed
-    } else
-        for (int x = 0; x < DBGrid1->Columns->Count; x++)
-            BestFitDBGridColumn(DBGrid1, DBGrid1->Columns->Items[x], 0, 24);
+        if (FDMemTable1->ControlsDisabled())
+            FDMemTable1->EnableControls();
 
-    LogInfo(UIntToStr(NewRecords) + " records.");
-    FDMemTable1->EnableControls();
-    DBGrid1->Enabled = true;
+        DBGrid1->Enabled = true;
 
-    if (ActiveMode) // active nets can suddenly close on us
-    {
-        if (NewRecords == 0)
+        StatusBar1->SimpleText = "Unable to complete checkin processing.";
+
+        if (!FShuttingDown && ActiveMode && !CurrentNet.IsEmpty())
         {
-            StatusBar1->SimpleText = CurrentNet + " is now closed.";
-            CurrentNet = "";  // clear this so we don't accidentally poll for data again
-            Beep();
-            return; // leave - do not reset timer
+            RefreshTimer->Interval = RefreshRate * 1000;
+            RefreshTimer->Enabled = true;
         }
-        RefreshTimer->Interval = RefreshRate * 1000;
-        RefreshTimer->Enabled = true; // ready for the time to next poll
+    };
+
+    try
+    {
+        // set Grid column widths to match their content
+
+        if (NewRecords == 0 &&
+            FDMemTable1->RecordCount > 0)  // typical new or past "Test" net entry with 0 checkins...
+        {
+            FDMemTable1->EmptyDataSet();  // clear old stuff if needed
+        }
+        else
+            for (int x = 0; x < DBGrid1->Columns->Count; x++)
+                BestFitDBGridColumn(DBGrid1, DBGrid1->Columns->Items[x], 0, 24);
+
+        LogInfo(UIntToStr(NewRecords) + " records.");
+        FDMemTable1->EnableControls();
+        DBGrid1->Enabled = true;
+
+        if (ActiveMode)  // active nets can suddenly close on us
+        {
+            if (NewRecords == 0)
+            {
+                StatusBar1->SimpleText = CurrentNet + " is now closed.";
+                CurrentNet = "";  // clear this so we don't accidentally poll for data again
+                Beep();
+                return;  // leave - do not reset timer
+            }
+            if (!FShuttingDown)
+            {
+                RefreshTimer->Interval = RefreshRate * 1000;
+                RefreshTimer->Enabled = true;  // ready for the time to next poll
+            }
+        }
+
+        StatusBar1->SimpleText = String().sprintf(L"%d Records", FDMemTable1->RecordCount);
+        actExportCSV->Enabled = FDMemTable1->RecordCount ? true : false;
     }
 
-    StatusBar1->SimpleText = String().sprintf(L"%d Records", FDMemTable1->RecordCount);
-    actExportCSV->Enabled = FDMemTable1->RecordCount ? true : false;
+    catch (const std::exception &e)
+    {
+        LogError(String("PostProcessing C++ exception: ") + e.what());
+        Recover();
+    }
+    catch (Exception &e)
+    {
+        LogExcept(&e);
+        Recover();
+    }
+    catch (...)
+    {
+        LogError("PostProcessing unknown exception.");
+        Recover();
+    }
 }
 
 //---------------------------------------------------------------------------
-void __fastcall TFormMain::FormShow(TObject* Sender)
+void __fastcall TFormMain::FormShow(TObject *Sender)
 {
     UpdateClockDisplay();
     ClockTimer->Enabled = true;
@@ -518,24 +610,34 @@ void __fastcall TFormMain::FormShow(TObject* Sender)
 
 //--- called by refresh timer which is based on a poll rate (20-180sec) ----------------------
 
-void __fastcall TFormMain::RefreshTimerTimer(TObject* Sender)
+void __fastcall TFormMain::RefreshTimerTimer(TObject *Sender)
 {
     ENTERFUNC;
     RefreshTimer->Enabled = false;  // avoid accidental reentrance
 
+    if (FShuttingDown)
+    {
+        EXITFUNC;
+        return;
+    }
+
+    LogInfo("Poll timer");
+
     if (!CurrentNet.IsEmpty())
         CheckinData();
-    else                           // last poll was empty and so CurrentNet was blanked out
+    else  // last poll was empty and so CurrentNet was blanked out
         LogInfo("Activenet is empty - no further refreshes.");
     EXITFUNC;
 }
 //---------------------------------------------------------------------------
 
-
 // check for program updates -------------------------------------------------
 
-bool __fastcall TFormMain::CheckUpdate(String& Url, String& VersionText, String& InfoText)
+bool __fastcall TFormMain::CheckUpdate(String &Url, String &VersionText, String &InfoText)
 {
+    if (FShuttingDown)
+        return false;
+
     std::unique_ptr<TXMLDocument> Document;
     Utility::WinVersionQuery wver;
     Utility::VerStr vstr;
@@ -582,19 +684,22 @@ bool __fastcall TFormMain::CheckUpdate(String& Url, String& VersionText, String&
                     LogInfo(InfoText);
                     return true;
                 }
-            } else
+            }
+            else
                 LogWarn("Bad Node: " + Node->NodeName);
-        } else
+        }
+        else
             LogWarn("Bad Status Code: " + IntToStr(RESTResponse1->StatusCode));
-    } catch (Exception* err)
+    }
+    catch (Exception *err)
     {
         LogExcept(err);
     }
-    return false; // update not needed
+    return false;  // update not needed
 }
 
 //----  form intialization --------------------------------------------------------------
-void __fastcall TFormMain::FormCreate(TObject* Sender)
+void __fastcall TFormMain::FormCreate(TObject *Sender)
 {
     CodeSite->Clear();
     Application->OnException = CodeSite->ExceptionHandler;
@@ -609,14 +714,15 @@ void __fastcall TFormMain::FormCreate(TObject* Sender)
 
         rs = std::make_unique<TResourceStream>(THandle(HInstance), FONT_ID, RT_FONT);
         ClockFontHandle = AddFontMemResourceEx(rs->Memory, rs->Size, 0, &font_count);
-    } catch (Exception& err)
+    }
+    catch (Exception &err)
     { /* failed to load clock resource */
         LogExcept(&err);
     }
 
     // Colmap allows access to a DBGrid column by name
     for (int x = 0; x < DBGrid1->Columns->Count; x++)
-        ColMap.insert({ DBGrid1->Columns->Items[x]->FieldName, DBGrid1->Columns->Items[x] });
+        ColMap.insert({DBGrid1->Columns->Items[x]->FieldName, DBGrid1->Columns->Items[x]});
 
     LoadDefaults();
     FDMemTable1->Open();
@@ -625,8 +731,10 @@ void __fastcall TFormMain::FormCreate(TObject* Sender)
 
 // adjust TColumn width to content size ------------------------------------------
 
-void __fastcall TFormMain::BestFitDBGridColumn(
-    TDBGrid* Grid, TColumn* Col, int MaxRowsToScan /*0 = all*/, int Padding /*pixels*/)
+void __fastcall TFormMain::BestFitDBGridColumn(TDBGrid *Grid,
+                                               TColumn *Col,
+                                               int MaxRowsToScan /*0 = all*/,
+                                               int Padding /*pixels*/)
 {
     if (!Grid || !Col || !Col->Field)
     {
@@ -634,7 +742,7 @@ void __fastcall TFormMain::BestFitDBGridColumn(
         return;
     }
 
-    TDataSet* DS = Col->Field->DataSet;
+    TDataSet *DS = Col->Field->DataSet;
     if (!DS || !DS->Active)
     {
         LogWarn("No DataSet or not active.");
@@ -667,7 +775,7 @@ void __fastcall TFormMain::BestFitDBGridColumn(
 
             while (!DS->Eof)
             {
-                UnicodeString s = Col->Field->DisplayText; // formatted display text
+                UnicodeString s = Col->Field->DisplayText;  // formatted display text
                 int w = Grid->Canvas->TextWidth(s);
                 if (w > maxW)
                     maxW = w;
@@ -678,7 +786,8 @@ void __fastcall TFormMain::BestFitDBGridColumn(
 
                 DS->Next();
             }
-        } __finally
+        }
+        __finally
         {
             if (DS->BookmarkValid(bm))
                 DS->GotoBookmark(bm);
@@ -687,7 +796,8 @@ void __fastcall TFormMain::BestFitDBGridColumn(
         }
 
         Col->Width = maxW + Padding;
-    } __finally
+    }
+    __finally
     {
         Grid->Canvas->Font->Assign(oldFont.get());
     }
@@ -696,16 +806,15 @@ void __fastcall TFormMain::BestFitDBGridColumn(
 
 // adjust *all* DBGrid TColumn widths --------------------------------------
 
-void __fastcall TFormMain::BestFitAll(TDBGrid* Grid, int maxrow, int padding)
+void __fastcall TFormMain::BestFitAll(TDBGrid *Grid, int maxrow, int padding)
 {
     for (int x = 0; x < Grid->Columns->Count; x++)
         BestFitDBGridColumn(Grid, Grid->Columns->Items[x], maxrow, padding);
 }
 
-
 //---export grid to universal *.csv file  ------------------------------------
 
-void __fastcall TFormMain::ActionExport(TObject* Sender)
+void __fastcall TFormMain::ActionExport(TObject *Sender)
 {
     // empty table?
 
@@ -718,7 +827,8 @@ void __fastcall TFormMain::ActionExport(TObject* Sender)
 
     // lambda to sanitize a suggested filename
 
-    auto Legalize = [](String& ref) {
+    auto Legalize = [](String &ref)
+    {
         using System::Ioutils::TPath;
 
         // pascal objects use 1-based indexes..
@@ -742,14 +852,14 @@ void __fastcall TFormMain::ActionExport(TObject* Sender)
 
 //----about box -----------------------------------------------------------
 
-void __fastcall TFormMain::ActionAbout(TObject* Sender)
+void __fastcall TFormMain::ActionAbout(TObject *Sender)
 {
     AboutBox->ShowModal();
 }
 
 //----preferences dialog ---------------------------------------------------
 
-void __fastcall TFormMain::ActionPreferences(TObject* Sender)
+void __fastcall TFormMain::ActionPreferences(TObject *Sender)
 {
     String curstyle = Vcl::Themes::TStyleManager::ActiveStyle->Name;
     FormPrefs->SpinEdit1->Value = RefreshRate;
@@ -765,15 +875,18 @@ void __fastcall TFormMain::ActionPreferences(TObject* Sender)
 
 //----force column widths for content size ------------------------------------
 
-void __fastcall TFormMain::ActionAutoFit(TObject* Sender)
+void __fastcall TFormMain::ActionAutoFit(TObject *Sender)
 {
     BestFitAll(DBGrid1, 0, 24);
 }
 
 //------- check for program updates ------------------------------------------
 
-void __fastcall TFormMain::actCheckUpdatesExecute(TObject* Sender)
+void __fastcall TFormMain::actCheckUpdatesExecute(TObject *Sender)
 {
+    if (FShuttingDown)
+        return;
+
     String Url, InfoText, VersionText, FileName;
 
     if (CheckUpdate(Url, VersionText, InfoText) == false)
@@ -801,26 +914,27 @@ void __fastcall TFormMain::actCheckUpdatesExecute(TObject* Sender)
         DL->GetFile(Url, FileName);
         DL->Close();
 
-        if (!FileName.IsEmpty()) // install new package
+        if (!FileName.IsEmpty())  // install new package
         {
             ShowMessage("Download complete. Application will close and update will proceed.");
             ShellExecute(NULL, L"open", FileName.c_str(), NULL, NULL, SW_SHOW);
-            Close(); // program terminates here
+            Close();  // program terminates here
         }
-        LogWarn("Empty filename."); // huh? aborted somehow?
-    } else
+        LogWarn("Empty filename.");  // huh? aborted somehow?
+    }
+    else
         LogInfo("Chose not to unstall update.");
 }
 //---------------------------------------------------------------------------
 
 // set sort order for clicked TColumn header --------------------------------
 
-void __fastcall TFormMain::DBGrid1TitleClick(TColumn* Column)
+void __fastcall TFormMain::DBGrid1TitleClick(TColumn *Column)
 {
     if (!Column || !Column->Field)
         return;
     if (Column->Field->FieldKind != fkData)
-        return; // ignore calculated/lookup/etc.
+        return;  // ignore calculated/lookup/etc.
 
     const String f = Column->Field->FieldName;
     SortField = f;
@@ -830,23 +944,22 @@ void __fastcall TFormMain::DBGrid1TitleClick(TColumn* Column)
     // Toggle ASC <-> DESC for the same field; otherwise sort ASC by the new field
     if (cur == fu)
     {
-        FDMemTable1->IndexFieldNames = f + ":D"; // ASC -> DESC
+        FDMemTable1->IndexFieldNames = f + ":D";  // ASC -> DESC
         Ascending = false;
-    } else
+    }
+    else
     {
         if (cur == (fu + ":D"))
-            FDMemTable1->IndexFieldNames = f; // DESC -> ASC
+            FDMemTable1->IndexFieldNames = f;  // DESC -> ASC
         else
-            FDMemTable1->IndexFieldNames = f; // new column -> ASC
+            FDMemTable1->IndexFieldNames = f;  // new column -> ASC
         Ascending = true;
     }
 }
 
-
 // set the sort indicator arrow (or not) for the current TColumn being drawn -----------
 
-void __fastcall TFormMain::DBGrid1SortedField(
-    TLabeledDbGrid* Sender, TField* Field, TCBSortOrder& Sorted)
+void __fastcall TFormMain::DBGrid1SortedField(TLabeledDbGrid *Sender, TField *Field, TCBSortOrder &Sorted)
 {
     if (SameText(SortField, Field->DisplayName))
         Sorted = Ascending ? TCBSortOrder::soAscending : TCBSortOrder::soDescending;
@@ -859,12 +972,12 @@ void __fastcall TFormMain::DBGrid1SortedField(
 // TODO: make color a config dialog item
 
 void __fastcall TFormMain::DBGrid1DrawColumnCell(
-    TObject* Sender, const TRect& Rect, int DataCol, TColumn* Column, TGridDrawState State)
+    TObject *Sender, const TRect &Rect, int DataCol, TColumn *Column, TGridDrawState State)
 
 {
     if (State.Empty() && !(DBGrid1->HighlightCurrRow && DBGrid1->DrawingCurrentRecord))
     {
-        TField* field = FDMemTable1->FieldByName("SerialNo");
+        TField *field = FDMemTable1->FieldByName("SerialNo");
         if (field)
         {
             if (field->AsInteger == Pointer)
@@ -878,7 +991,7 @@ void __fastcall TFormMain::DBGrid1DrawColumnCell(
 
 void __fastcall TFormMain::ShowNetInfo()
 {
-    if (ActiveMode)    // active nets
+    if (ActiveMode)  // active nets
     {
         CurrentNet = FormActiveNets->FDMemTabNetName->AsString;
         CurrentServer = FormActiveNets->FDMemTabServer->AsString;
@@ -889,8 +1002,8 @@ void __fastcall TFormMain::ShowNetInfo()
         edNetControl->Text = FormActiveNets->FDMemTabNetControl->AsString;
         edLogger->Text = FormActiveNets->FDMemTabLogger->AsString;
         edStart->Text = FormActiveNets->FDMemTabDate->AsString;
-
-    } else  // past nets
+    }
+    else  // past nets
     {
         CurrentNet = FormPastNets->FDMemTabNetName->AsString;
         CurrentServer = FormPastNets->FDMemTabServer->AsString;
@@ -930,33 +1043,49 @@ void __fastcall TFormMain::ShowNetInfo()
 
 //---- user selects an active net to display ------------------------------------
 
-void __fastcall TFormMain::ActionLiveNet(TObject* Sender)
+void __fastcall TFormMain::ActionLiveNet(TObject *Sender)
 {
-    RefreshTimer->Enabled = false; // todo: is this needed?
+    if (FShuttingDown)
+        return;
+
+    RefreshTimer->Enabled = false;  // todo: is this needed?
+
     FormActiveNets->ShowModal();
+
+    if (FShuttingDown)
+        return;
 
     if (FormActiveNets->ModalResult == mrOk)
     {
         ActiveMode = true;
         ShowNetInfo();
         CheckinData();
-    } else if (!CurrentNet.IsEmpty() && ActiveMode)
+    }
+    else if (!FShuttingDown && !CurrentNet.IsEmpty() && ActiveMode)
         RefreshTimer->Enabled = true;
 }
 
 //---- user selects a 'past' net to display ------------------------------------
 
-void __fastcall TFormMain::ActPastNetsExecute(TObject* Sender)
+void __fastcall TFormMain::ActPastNetsExecute(TObject *Sender)
 {
+    if (FShuttingDown)
+        return;
+
     RefreshTimer->Enabled = false;  // always
 
     FormPastNets->ShowModal();
+
+    if (FShuttingDown)
+        return;
+
     if (FormPastNets->ModalResult == mrOk)
     {
         ActiveMode = false;
         ShowNetInfo();
         CheckinData();
-    } else if (ActiveMode && !CurrentNet.IsEmpty())  // user backed out and so stays on prior active net
+    }
+    else if (ActiveMode && !CurrentNet.IsEmpty())  // user backed out and so stays on prior active net
         RefreshTimer->Enabled = true;
 }
 
