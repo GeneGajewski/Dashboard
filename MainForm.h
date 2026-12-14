@@ -24,24 +24,17 @@
 //---------------------------------------------------------------------------
 #include "Vcl.LabeledCtrls.hpp"
 #include "Vcl.LabeledDBCtrls.hpp"
-#include <Data.Bind.Components.hpp>
-#include <Data.Bind.ObjectScope.hpp>
+
+//#include <Data.Bind.Components.hpp>
+//#include <Data.Bind.ObjectScope.hpp>
+
 #include <Data.DB.hpp>
 #include <FireDAC.Comp.Client.hpp>
-#include <FireDAC.Comp.DataSet.hpp>
-#include <FireDAC.DApt.Intf.hpp>
-#include <FireDAC.DatS.hpp>
-#include <FireDAC.Phys.Intf.hpp>
-#include <FireDAC.Stan.Error.hpp>
-#include <FireDAC.Stan.Intf.hpp>
-#include <FireDAC.Stan.Option.hpp>
-#include <FireDAC.Stan.Param.hpp>
+
 #include <REST.Client.hpp>
-#include <REST.Types.hpp>
+
 #include <System.Actions.hpp>
 #include <System.Classes.hpp>
-#include <System.Net.HttpClient.hpp>
-#include <System.Net.URLClient.hpp>
 #include <Vcl.ActnCtrls.hpp>
 #include <Vcl.ActnList.hpp>
 #include <Vcl.ActnMan.hpp>
@@ -58,6 +51,21 @@
 #include <Vcl.XPStyleActnCtrls.hpp>
 #include <Vcl.ControlList.hpp>
 #include <Vcl.DBCtrls.hpp>
+#include <REST.Types.hpp>
+//#include <System.Net.HttpClient.hpp>
+//#include <System.Net.URLClient.hpp>
+#include <FireDAC.Comp.DataSet.hpp>
+#include <FireDAC.DApt.Intf.hpp>
+#include <FireDAC.DatS.hpp>
+#include <FireDAC.Phys.Intf.hpp>
+#include <FireDAC.Stan.Error.hpp>
+#include <FireDAC.Stan.Intf.hpp>
+#include <FireDAC.Stan.Option.hpp>
+#include <FireDAC.Stan.Param.hpp>
+#include <Data.Bind.Components.hpp>
+#include <Data.Bind.ObjectScope.hpp>
+#include <System.Net.HttpClient.hpp>
+#include <System.Net.URLClient.hpp>
 #include <map>
 //---------------------------------------------------------------------------
 class TFormMain : public TForm
@@ -139,17 +147,15 @@ class TFormMain : public TForm
     String CurrentNet;
     String CurrentServer;
     String CurrentNetID;
-    bool ActiveMode;
+    bool ActiveMode = false;
 
     void __fastcall PostProcessing();
     void __fastcall SaveDefaults();
     void __fastcall LoadDefaults();
     void __fastcall CheckinData();
-    void __fastcall PastDataUpdate();
     int RefreshRate = 20;
     void __fastcall Shell(String cmd);
     void __fastcall ExportCSV(String Filename);
-    void __fastcall LoadFontFromResource(String ResourceName);
     bool __fastcall CheckUpdate(String &url, String &versiontext, String &infotext);
     void __fastcall BestFitDBGridColumn(TDBGrid *Grid,
                                         TColumn *Col,
@@ -158,11 +164,11 @@ class TFormMain : public TForm
     void __fastcall BestFitAll(TDBGrid *Grid, int maxrows = 0, int padding = 0);
     void __fastcall ShowNetInfo();
 
-    HANDLE ClockFontHandle;
+    HANDLE ClockFontHandle = nullptr;
     String SortField;
-    bool Ascending;
-    unsigned NewRecords;
-    int Pointer;
+    bool Ascending = true;
+    unsigned NewRecords = 0;
+    int Pointer = -1;
     bool FShuttingDown = false;
 
   public:  // User declarations

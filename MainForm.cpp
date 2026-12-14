@@ -18,19 +18,18 @@
 
 //---------------------------------------------------------------------------
 
-// The only outside component used by this project is the is
+// The only third-party component used by this pis the is
 // DbAware Labeled Components by Ethea - which is available
 // on Ethea.it and source is also available on GitHub.
 //
-// TLabeledDBGrid provides a couple of enhancement over the
-// stock DBGrid component as is freely avaialble to use.
+// TLabeledDBGrid provides enhancements over the standard
+// DBGrid component and is freely available.
 
 #include <vcl.h>
 #pragma hdrstop
 
 #include "MainForm.h"
 
-#include <sysopen.h>
 
 #include <System.ioutils.hpp>
 #include <system.win.registry.hpp>
@@ -49,17 +48,17 @@
 #pragma package(smart_init)
 
 // -- see https://github.com/EtheaDev for the following controls -----------
+
 #pragma link "Vcl.LabeledDBCtrls"
 #pragma link "Vcl.LabeledCtrls"
-#pragma link "Vcl.LabeledDBCtrls"
 #pragma resource "*.dfm"
 
 TFormMain *FormMain;
 
-#include <cctype>
 #include <fstream>
-#include <iostream>
 #include <exception>
+#include <memory>
+#include <stdexcept>
 
 #include "updateInfo.h"
 #include "Log.h"
@@ -80,36 +79,43 @@ static const char *BaseUrl = "https://www.netlogger.org/api";
 
 #pragma link "CodeSiteLogging"
 
-// Registry stuff -----------------------------------------------------------------
+// Registry stuff --------------------------------------------------------------
 
 #define REG_ROOT "Software\\WG5ENE\\DASHBOARD"
 static const char *PgmKey = REG_ROOT;
 static const char *FieldKey = REG_ROOT "\\Columns";
 
-// ------ An led font is included in the executable as a private windows resource -------------------
+// -- An led font is included in the executable as a private windows resource --
 
 #define FONT_ID 1
 #define HELPFILE "DASHBOARD.CHM"
 
-// --- Export a CSV file of checkins ---------------------------------------------
+// --- Export a CSV file of checkins -------------------------------------------
 
 void __fastcall TFormMain::ExportCSV(String Filename)
 {
+    auto EscapeCSV = [](String Value) -> String
+    {
+        return StringReplace(Value, "\"", "\"\"", TReplaceFlags() << rfReplaceAll);
+    };
+
     static const char *comma = ",";
     static const char *quote = "\"";
+
     std::wfstream strm;
 
-    TBookmark bm = FDMemTable1->Bookmark;
+    bool BatchStarted = false;
 
-    // *retry* incase some other application unfortunately has this file open in a non-shared
-    // mode
-
+    // Retry if another application has the file open.
 retry:
     strm.open(Filename.c_str(), strm.binary | strm.trunc | strm.in | strm.out);
+
     if (!strm.is_open())
     {
         LogWarn("Failed to open: " + Filename);
+
         String msg = "Unable to open file \"" + Filename + "\".";
+
         int result = MessageDlg(msg, mtError, mbAbortRetryIgnore, 0);
 
         if (result != mrRetry)
@@ -117,62 +123,145 @@ retry:
             LogInfo("User aborts or ignores.");
             return;
         }
+
         LogInfo("User retries " + Filename);
-        goto retry;  // heh!
+        strm.clear();
+        goto retry;
     }
 
-    // write nicer Column Titles (instead of actual field names)
-
-    for (int x = 0; x < DBGrid1->Columns->Count; x++)
+    TBookmark bm = FDMemTable1->Bookmark;
+    // Restore dataset state after exporting.
+    auto Cleanup = [&]()
     {
-        if (x > 0)
-            strm << comma;
-
-        strm << quote << DBGrid1->Columns->Items[x]->Title->Caption << quote;
-    }
-
-    strm << std::endl;
-
-    // write all records -----------
-
-    FDMemTable1->BeginBatch();
-    FDMemTable1->First();
-
-    // write out fields in same TColumns ordering... ------------
-
-    for (int x = 0; x < FDMemTable1->RecordCount; x++)
-    {
-        if (x > 0)
-            strm << std::endl;
-
-        for (int y = 0; y < DBGrid1->Columns->Count; y++)
+        if (BatchStarted)
         {
-            if (y > 0)
-                strm << comma;
+            BatchStarted = false;
 
-            strm << quote << DBGrid1->Columns->Items[y]->Field->AsString.c_str() << quote;
+            try
+            {
+                FDMemTable1->EndBatch();
+            }
+            catch (Exception &e)
+            {
+                LogExcept(&e);
+            }
+            catch (...)
+            {
+                LogError("CSV export: EndBatch failed.");
+            }
         }
 
-        FDMemTable1->Next();
+        try
+        {
+            if (FDMemTable1->BookmarkValid(bm))
+                FDMemTable1->Bookmark = bm;
+        }
+        catch (Exception &e)
+        {
+            LogExcept(&e);
+        }
+        catch (...)
+        {
+            LogError("CSV export: bookmark restoration failed.");
+        }
+        try
+        {
+            FDMemTable1->FreeBookmark(bm);
+        }
+        catch (Exception &e)
+        {
+            LogExcept(&e);
+        }
+        catch (...)
+        {
+            LogError("CSV export: FreeBookmark failed.");
+        }
+    };
+
+    try
+    {
+        // Write column titles in displayed order.
+        for (int x = 0; x < DBGrid1->Columns->Count; x++)
+        {
+            if (x > 0)
+                strm << comma;
+
+            String Title = EscapeCSV(DBGrid1->Columns->Items[x]->Title->Caption);
+
+            strm << quote << Title.c_str() << quote;
+        }
+
+        strm << std::endl;
+
+        // Export records.
+        FDMemTable1->BeginBatch();
+        BatchStarted = true;
+
+        FDMemTable1->First();
+
+        for (int x = 0; x < FDMemTable1->RecordCount; x++)
+        {
+            if (x > 0)
+                strm << std::endl;
+
+            for (int y = 0; y < DBGrid1->Columns->Count; y++)
+            {
+                if (y > 0)
+                    strm << comma;
+
+                String Value = EscapeCSV(DBGrid1->Columns->Items[y]->Field->AsString);
+
+                strm << quote << Value.c_str() << quote;
+            }
+
+            FDMemTable1->Next();
+        }
+
+        // Verify buffered output.
+        strm.flush();
+
+        if (!strm.good())
+            throw std::runtime_error("CSV file write failed.");
+
+        strm.close();
+
+        if (strm.fail())
+            throw std::runtime_error("CSV file close failed.");
     }
-    strm.close();
-    FDMemTable1->EndBatch();
-    FDMemTable1->Bookmark = bm;
+    catch (const std::exception &e)
+    {
+        LogError(String("CSV export error: ") + e.what());
+        StatusBar1->SimpleText = "CSV export failed.";
+    }
+    catch (Exception &e)
+    {
+        LogExcept(&e);
+        StatusBar1->SimpleText = "CSV export failed.";
+    }
+    catch (...)
+    {
+        LogError("Unknown CSV export error.");
+        StatusBar1->SimpleText = "CSV export failed.";
+    }
+
+    Cleanup();
 }
-//---------------------------------------------------------------------------
+
+//------------------------------------------------------------------------------
 __fastcall TFormMain::TFormMain(TComponent *Owner)
     : TForm(Owner)
 {
 }
 
-// ---- Once a second... ------------------------------------
+// ---- Once a second... -------------------------------------------------------
 
 void __fastcall TFormMain::MasterTick(TObject *Sender)
 {
     UpdateClockDisplay();
 }
 
-//---------------------------------------------------------------------------
+//------------------------------------------------------------------------------
+
 void __fastcall TFormMain::UpdateClockDisplay()
 {
     static const String DateFormat = "dddd, mmmm dd, yyyy";
@@ -188,7 +277,7 @@ void __fastcall TFormMain::UpdateClockDisplay()
     PanelZone->Caption = UTC ? UtcStr : TTimeZone::Local->DisplayName;
 }
 
-//  User clicked on an entry - show QRZ.com page -------------------------------------------
+//  User clicked on an entry - show QRZ.com page -------------------------------
 
 void __fastcall TFormMain::DBGrid1DblClick(TObject *Sender)
 {
@@ -209,7 +298,7 @@ void __fastcall TFormMain::DBGrid1DblClick(TObject *Sender)
     }
 }
 
-// ---- run a shell command ------------------------------------------------------
+// ---- run a shell command ----------------------------------------------------
 
 void __fastcall TFormMain::Shell(String cmd)
 {
@@ -217,7 +306,7 @@ void __fastcall TFormMain::Shell(String cmd)
     ShellExecuteW(NULL, L"open", cmd.c_str(), NULL, NULL, SW_SHOWNORMAL);
 }
 
-//---- save window layout ----------------------------------------------------------
+//---- save window layout ------------------------------------------------------
 
 void __fastcall TFormMain::SaveDefaults()
 {
@@ -262,14 +351,13 @@ void __fastcall TFormMain::SaveDefaults()
         Reg->WriteString("Style", Vcl::Themes::TStyleManager::ActiveStyle->Name);
         Reg->CloseKey();
     }
-    catch (Exception *err)
+    catch (Exception &err)
     {
-        LogExcept(err);
-        // do nothing
+        LogExcept(&err);
     }
 }
 
-//---- load window layout ------------------------------------------------------------
+//---- load window layout ------------------------------------------------------
 
 void __fastcall TFormMain::LoadDefaults()
 {
@@ -329,13 +417,13 @@ void __fastcall TFormMain::LoadDefaults()
         for (auto Item : IndexingMap)
             Item.second->Index = Item.first;
     }
-    catch (Exception *err)
+    catch (Exception &err)
     {
-        LogExcept(err);
+        LogExcept(&err);
     }
 }
 
-//--- close application properly -------------------------------------------------------
+//--- close application properly -----------------------------------------------
 
 void __fastcall TFormMain::FormClose(TObject *Sender, TCloseAction &Action)
 {
@@ -377,14 +465,14 @@ void __fastcall TFormMain::FormClose(TObject *Sender, TCloseAction &Action)
 
     SaveDefaults();
 
-    if (ClockFontHandle != INVALID_HANDLE_VALUE)
+    if (ClockFontHandle != nullptr)
     {
         RemoveFontMemResourceEx(ClockFontHandle);
-        ClockFontHandle = INVALID_HANDLE_VALUE;
+        ClockFontHandle = nullptr;
     }
 }
 
-//----pull checkin data for either active or past nets --------------------------------------
+//----pull checkin data for either active or past nets -------------------------
 
 void __fastcall TFormMain::CheckinData()
 {
@@ -537,7 +625,6 @@ void __fastcall TFormMain::CheckinData()
                     FDMemTable1->Close();
                     FDMemTable1->Data = Staging->Data;
 
-
                     // Commit metadata only after the records have been copied.
                     NewRecords = StagedRecords;
                     Pointer = StagedPointer;
@@ -643,6 +730,8 @@ void __fastcall TFormMain::CheckinData()
     }
 }
 
+//------------------------------------------------------------------------------
+
 void __fastcall TFormMain::PostProcessing()
 {
     auto Recover = [this]()
@@ -715,14 +804,14 @@ void __fastcall TFormMain::PostProcessing()
     }
 }
 
-//---------------------------------------------------------------------------
+//------------------------------------------------------------------------------
 void __fastcall TFormMain::FormShow(TObject *Sender)
 {
     UpdateClockDisplay();
     ClockTimer->Enabled = true;
 }
 
-//--- called by refresh timer which is based on a poll rate (20-180sec) ----------------------
+//--- called by refresh timer which is based on a poll rate (20-180sec) --------
 
 void __fastcall TFormMain::RefreshTimerTimer(TObject *Sender)
 {
@@ -743,9 +832,8 @@ void __fastcall TFormMain::RefreshTimerTimer(TObject *Sender)
         LogInfo("Activenet is empty - no further refreshes.");
     EXITFUNC;
 }
-//---------------------------------------------------------------------------
 
-// check for program updates -------------------------------------------------
+// check for program updates ---------------------------------------------------
 
 bool __fastcall TFormMain::CheckUpdate(String &Url, String &VersionText, String &InfoText)
 {
@@ -815,14 +903,15 @@ bool __fastcall TFormMain::CheckUpdate(String &Url, String &VersionText, String 
         else
             LogWarn("Bad Status Code: " + IntToStr(Response->StatusCode));
     }
-    catch (Exception *err)
+    catch (Exception &err)
     {
-        LogExcept(err);
+        LogExcept(&err);
     }
     return false;  // update not needed
 }
 
-//----  form intialization --------------------------------------------------------------
+//----  form intialization -----------------------------------------------------
+
 void __fastcall TFormMain::FormCreate(TObject *Sender)
 {
     CodeSite->Clear();
@@ -851,9 +940,8 @@ void __fastcall TFormMain::FormCreate(TObject *Sender)
     LoadDefaults();
     FDMemTable1->Open();
 }
-//---------------------------------------------------------------------------
 
-// adjust TColumn width to content size ------------------------------------------
+// Adjust a grid column's width to fit its contents.
 
 void __fastcall TFormMain::BestFitDBGridColumn(TDBGrid *Grid,
                                                TColumn *Col,
@@ -911,12 +999,25 @@ void __fastcall TFormMain::BestFitDBGridColumn(TDBGrid *Grid,
                 DS->Next();
             }
         }
+
         __finally
         {
-            if (DS->BookmarkValid(bm))
-                DS->GotoBookmark(bm);
-            DS->FreeBookmark(bm);
-            DS->EnableControls();
+            __try
+            {
+                if (DS->BookmarkValid(bm))
+                    DS->GotoBookmark(bm);
+            }
+            __finally
+            {
+                __try
+                {
+                    DS->FreeBookmark(bm);
+                }
+                __finally
+                {
+                    DS->EnableControls();
+                }
+            }
         }
 
         Col->Width = maxW + Padding;
@@ -926,9 +1027,9 @@ void __fastcall TFormMain::BestFitDBGridColumn(TDBGrid *Grid,
         Grid->Canvas->Font->Assign(oldFont.get());
     }
 }
-//---------------------------------------------------------------------------
+//------------------------------------------------------------------------------
 
-// adjust *all* DBGrid TColumn widths --------------------------------------
+// adjust *all* DBGrid TColumn widths ------------------------------------------
 
 void __fastcall TFormMain::BestFitAll(TDBGrid *Grid, int maxrow, int padding)
 {
@@ -974,14 +1075,14 @@ void __fastcall TFormMain::ActionExport(TObject *Sender)
         ExportCSV(SaveDialog1->FileName);
 }
 
-//----about box -----------------------------------------------------------
+//----about box ----------------------------------------------------------------
 
 void __fastcall TFormMain::ActionAbout(TObject *Sender)
 {
     AboutBox->ShowModal();
 }
 
-//----preferences dialog ---------------------------------------------------
+//----preferences dialog -------------------------------------------------------
 
 void __fastcall TFormMain::ActionPreferences(TObject *Sender)
 {
@@ -997,14 +1098,14 @@ void __fastcall TFormMain::ActionPreferences(TObject *Sender)
     }
 }
 
-//----force column widths for content size ------------------------------------
+//----force column widths for content size -------------------------------------
 
 void __fastcall TFormMain::ActionAutoFit(TObject *Sender)
 {
     BestFitAll(DBGrid1, 0, 24);
 }
 
-//------- check for program updates ------------------------------------------
+//------- check for program updates --------------------------------------------
 
 void __fastcall TFormMain::actCheckUpdatesExecute(TObject *Sender)
 {
@@ -1049,9 +1150,8 @@ void __fastcall TFormMain::actCheckUpdatesExecute(TObject *Sender)
     else
         LogInfo("Chose not to unstall update.");
 }
-//---------------------------------------------------------------------------
 
-// set sort order for clicked TColumn header --------------------------------
+// set sort order for clicked TColumn header -----------------------------------
 
 void __fastcall TFormMain::DBGrid1TitleClick(TColumn *Column)
 {
@@ -1081,7 +1181,7 @@ void __fastcall TFormMain::DBGrid1TitleClick(TColumn *Column)
     }
 }
 
-// set the sort indicator arrow (or not) for the current TColumn being drawn -----------
+// set the sort indicator arrow (or not) for the current TColumn being drawn ---
 
 void __fastcall TFormMain::DBGrid1SortedField(TLabeledDbGrid *Sender, TField *Field, TCBSortOrder &Sorted)
 {

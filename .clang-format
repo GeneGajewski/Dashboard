@@ -2,6 +2,7 @@
 ---
 AlignConsecutiveAssignments: false
 AlignConsecutiveDeclarations: false
+AllowShortLambdasOnASingleLine: None
 AllowShortFunctionsOnASingleLine: Empty
 BasedOnStyle: Microsoft
 BinPackArguments: false
