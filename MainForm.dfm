@@ -20,7 +20,7 @@ object FormMain: TFormMain
   TextHeight = 15
   object PanelTop: TPanel
     Left = 0
-    Top = 25
+    Top = 30
     Width = 1201
     Height = 207
     Align = alTop
@@ -422,7 +422,7 @@ object FormMain: TFormMain
     Left = 0
     Top = 0
     Width = 1201
-    Height = 25
+    Height = 30
     HelpType = htKeyword
     UseSystemFont = False
     ActionManager = ActionManager1
@@ -443,9 +443,9 @@ object FormMain: TFormMain
   end
   object DBGrid1: TLabeledDbGrid
     Left = 0
-    Top = 232
+    Top = 237
     Width = 1201
-    Height = 438
+    Height = 433
     Align = alClient
     DataSource = DataSource1
     Font.Charset = DEFAULT_CHARSET
@@ -465,7 +465,7 @@ object FormMain: TFormMain
     OnDblClick = DBGrid1DblClick
     OnTitleClick = DBGrid1TitleClick
     BoundLabel.Left = 0
-    BoundLabel.Top = 216
+    BoundLabel.Top = 221
     BoundLabel.Width = 3
     BoundLabel.Height = 15
     OnSortedField = DBGrid1SortedField

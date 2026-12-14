@@ -21,7 +21,6 @@
  *   Foundation, Inc., 675 Mass Ave, Cambridge, MA 02139, USA.
  */
 
-
 //---------------------------------------------------------------------------
 #include "Vcl.LabeledCtrls.hpp"
 #include "Vcl.LabeledDBCtrls.hpp"
@@ -63,107 +62,117 @@
 //---------------------------------------------------------------------------
 class TFormMain : public TForm
 {
-  __published: // IDE-managed Components
-	TTimer* ClockTimer;
-	TPanel* PanelTop;
-	TPanel* PanelLeft;
-	TLabel* Label6;
-	TDataSource* DataSource1;
-	TPanel* PanelRight;
-	TPanel* PanelDate;
-	TPanel* PanelZone;
-	TSaveDialog* SaveDialog1;
-	TPanel* panClockBorder;
-	TPanel* PanelClock;
-	TTimer* RefreshTimer;
-	TStatusBar* StatusBar1;
-	TRESTClient* RESTClient1;
-	TRESTRequest* RESTRequest1;
-	TRESTResponse* RESTResponse1;
-	TActionMainMenuBar *ActionMainMenuBar1;
-	TActionManager *ActionManager1;
-	TAction *actExportCSV;
-	TAction *actAbout;
-	TAction *actPreferences;
-	TAction *actAutoFit;
-	THelpContents *actContents;
-	TFileExit *actExit;
-	THelpOnHelp *actHelpOnHelp;
-	TAction *actCheckUpdates;
-	TAction *actLiveNet;
-	TFDMemTable *FDMemTable1;
-	TLabeledDbGrid *DBGrid1;
-	TAction *ActPastNets;
-	TLabeledEditEx *edNET;
-	TLabeledEditEx *edFreq;
-	TLabeledEditEx *edBand;
-	TLabeledEditEx *edMode;
-	TLabeledEditEx *edNetControl;
-	TLabeledEditEx *edLogger;
-	TLabeledEditEx *edStart;
-	TLabeledEditEx *edClosed;
-	TLabeledEditEx *edNetID;
-	TLabeledEditEx *edSourceIP;
-	TLabeledEditEx *edLastActivity;
-	TLabeledEditEx *edInactivity;
-	TLabeledEditEx *edAIMUpdate;
-	TCheckBox *cbAIM;
-	TDBCheckBox *dbcbAsassinated;
-	void __fastcall MasterTick(TObject* Sender);
-	void __fastcall DBGrid1DblClick(TObject* Sender);
-	void __fastcall FormClose(TObject* Sender, TCloseAction& Action);
-	void __fastcall FormShow(TObject* Sender);
-	void __fastcall RefreshTimerTimer(TObject* Sender);
-	void __fastcall FormCreate(TObject* Sender);
-	void __fastcall ActionExport(TObject *Sender);
-	void __fastcall ActionAbout(TObject *Sender);
-	void __fastcall ActionPreferences(TObject *Sender);
-	void __fastcall ActionAutoFit(TObject *Sender);
-	void __fastcall actCheckUpdatesExecute(TObject *Sender);
-	void __fastcall ActionLiveNet(TObject *Sender);
-	void __fastcall DBGrid1TitleClick(TColumn *Column);
-	void __fastcall DBGrid1SortedField(TLabeledDbGrid *Sender, TField *Field, TCBSortOrder &Sorted);
-	void __fastcall DBGrid1DrawColumnCell(TObject *Sender, const TRect &Rect, int DataCol, TColumn *Column, TGridDrawState State);
-	void __fastcall ActPastNetsExecute(TObject *Sender);
+  __published:  // IDE-managed Components
+    TTimer *ClockTimer;
+    TPanel *PanelTop;
+    TPanel *PanelLeft;
+    TLabel *Label6;
+    TDataSource *DataSource1;
+    TPanel *PanelRight;
+    TPanel *PanelDate;
+    TPanel *PanelZone;
+    TSaveDialog *SaveDialog1;
+    TPanel *panClockBorder;
+    TPanel *PanelClock;
+    TTimer *RefreshTimer;
+    TStatusBar *StatusBar1;
+    TRESTClient *RESTClient1;
+    TRESTRequest *RESTRequest1;
+    TRESTResponse *RESTResponse1;
+    TActionMainMenuBar *ActionMainMenuBar1;
+    TActionManager *ActionManager1;
+    TAction *actExportCSV;
+    TAction *actAbout;
+    TAction *actPreferences;
+    TAction *actAutoFit;
+    THelpContents *actContents;
+    TFileExit *actExit;
+    THelpOnHelp *actHelpOnHelp;
+    TAction *actCheckUpdates;
+    TAction *actLiveNet;
+    TFDMemTable *FDMemTable1;
+    TLabeledDbGrid *DBGrid1;
+    TAction *ActPastNets;
+    TLabeledEditEx *edNET;
+    TLabeledEditEx *edFreq;
+    TLabeledEditEx *edBand;
+    TLabeledEditEx *edMode;
+    TLabeledEditEx *edNetControl;
+    TLabeledEditEx *edLogger;
+    TLabeledEditEx *edStart;
+    TLabeledEditEx *edClosed;
+    TLabeledEditEx *edNetID;
+    TLabeledEditEx *edSourceIP;
+    TLabeledEditEx *edLastActivity;
+    TLabeledEditEx *edInactivity;
+    TLabeledEditEx *edAIMUpdate;
+    TCheckBox *cbAIM;
+    TDBCheckBox *dbcbAsassinated;
+    void __fastcall MasterTick(TObject *Sender);
+    void __fastcall DBGrid1DblClick(TObject *Sender);
+    void __fastcall FormClose(TObject *Sender, TCloseAction &Action);
+    void __fastcall FormShow(TObject *Sender);
+    void __fastcall RefreshTimerTimer(TObject *Sender);
+    void __fastcall FormCreate(TObject *Sender);
+    void __fastcall ActionExport(TObject *Sender);
+    void __fastcall ActionAbout(TObject *Sender);
+    void __fastcall ActionPreferences(TObject *Sender);
+    void __fastcall ActionAutoFit(TObject *Sender);
+    void __fastcall actCheckUpdatesExecute(TObject *Sender);
+    void __fastcall ActionLiveNet(TObject *Sender);
+    void __fastcall DBGrid1TitleClick(TColumn *Column);
+    void __fastcall DBGrid1SortedField(TLabeledDbGrid *Sender, TField *Field, TCBSortOrder &Sorted);
+    void __fastcall DBGrid1DrawColumnCell(
+        TObject *Sender, const TRect &Rect, int DataCol, TColumn *Column, TGridDrawState State);
+    void __fastcall ActPastNetsExecute(TObject *Sender);
 
-  private: // User declarations
-	void __fastcall UpdateClockDisplay();
+  private:  // User declarations
+
+    TTimer *FShutdownTimer = nullptr;
+    void __fastcall ShutdownTimerTimer(TObject *Sender);
+
+    void __fastcall UpdateClockDisplay();
+
+    TRESTExecutionThread *FRESTThread = nullptr;
+    void __fastcall ReleaseRESTThread();
 
     String CurrentNet;
     String CurrentServer;
     String CurrentNetID;
     bool ActiveMode;
 
-	void __fastcall PostProcessing();
-	void __fastcall SaveDefaults();
-	void __fastcall LoadDefaults();
-	void __fastcall CheckinData();
+    void __fastcall PostProcessing();
+    void __fastcall SaveDefaults();
+    void __fastcall LoadDefaults();
+    void __fastcall CheckinData();
     void __fastcall PastDataUpdate();
-	int RefreshRate = 20;
-	void __fastcall Shell(String cmd);
-	void __fastcall ExportCSV(String Filename);
-	void __fastcall LoadFontFromResource(String ResourceName);
-	bool __fastcall CheckUpdate(String& url, String& versiontext, String& infotext);
-    void __fastcall BestFitDBGridColumn(
-    TDBGrid* Grid, TColumn* Col, int MaxRowsToScan /*0 = all*/, int Padding /*pixels*/);
-    void __fastcall BestFitAll(TDBGrid* Grid, int maxrows = 0, int padding = 0);
+    int RefreshRate = 20;
+    void __fastcall Shell(String cmd);
+    void __fastcall ExportCSV(String Filename);
+    void __fastcall LoadFontFromResource(String ResourceName);
+    bool __fastcall CheckUpdate(String &url, String &versiontext, String &infotext);
+    void __fastcall BestFitDBGridColumn(TDBGrid *Grid,
+                                        TColumn *Col,
+                                        int MaxRowsToScan /*0 = all*/,
+                                        int Padding /*pixels*/);
+    void __fastcall BestFitAll(TDBGrid *Grid, int maxrows = 0, int padding = 0);
     void __fastcall ShowNetInfo();
 
-
-	HANDLE ClockFontHandle;
+    HANDLE ClockFontHandle;
     String SortField;
     bool Ascending;
     unsigned NewRecords;
     int Pointer;
     bool FShuttingDown = false;
-  public: // User declarations
-	__fastcall TFormMain(TComponent* Owner);
-	std::map<String, TColumn*> ColMap;
-	bool UTC = false;
-	bool AMPM = false;
+
+  public:  // User declarations
+    __fastcall TFormMain(TComponent *Owner);
+    std::map<String, TColumn *> ColMap;
+    bool UTC = false;
+    bool AMPM = false;
 };
 //---------------------------------------------------------------------------
-extern PACKAGE TFormMain* FormMain;
+extern PACKAGE TFormMain *FormMain;
 //---------------------------------------------------------------------------
 #endif
 

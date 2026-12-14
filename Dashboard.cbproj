@@ -205,8 +205,8 @@
         <Icon_MainIcon>Resources\PC.ico</Icon_MainIcon>
         <UWP_CppLogo44>Resources\PC.ico</UWP_CppLogo44>
         <UWP_CppLogo150>Resources\PC.ico</UWP_CppLogo150>
-        <VerInfo_MinorVer>2</VerInfo_MinorVer>
-        <VerInfo_Keys>CompanyName=WG5ENE;FileDescription=$(MSBuildProjectName);FileVersion=1.2.0.0;InternalName=Dashboard;LegalCopyright=© 2026 All rights reserved;LegalTrademarks=;OriginalFilename=Dashboard.exe;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.2.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_MinorVer>1</VerInfo_MinorVer>
+        <VerInfo_Keys>CompanyName=WG5ENE;FileDescription=$(MSBuildProjectName);FileVersion=1.1.0.0;InternalName=Dashboard;LegalCopyright=© 2026 All rights reserved;LegalTrademarks=;OriginalFilename=Dashboard.exe;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.2.0.0;Comments=</VerInfo_Keys>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2)'!=''">
         <Defines>NDEBUG;$(Defines)</Defines>

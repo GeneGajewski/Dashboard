@@ -343,12 +343,45 @@ void __fastcall TFormMain::FormClose(TObject *Sender, TCloseAction &Action)
 
     RefreshTimer->Enabled = false;
     ClockTimer->Enabled = false;
+
+    // A REST thread may still be running.
+    if (FRESTThread)
+    {
+        ReleaseRESTThread();
+
+        if (FRESTThread)
+        {
+            LogInfo("Deferring shutdown until REST thread finishes.");
+
+            // Prevent the form from being destroyed yet.
+            Action = caNone;
+
+            // Create the shutdown monitor only once.
+            if (!FShutdownTimer)
+            {
+                FShutdownTimer = new TTimer(this);
+                FShutdownTimer->Enabled = false;
+                FShutdownTimer->Interval = 100;
+                FShutdownTimer->OnTimer = ShutdownTimerTimer;
+            }
+
+            RESTRequest1->Cancel();
+
+            FShutdownTimer->Enabled = true;
+            return;
+        }
+    }
+
+    // No outstanding REST thread.
+    LogInfo("Completing MainForm shutdown.");
+
     SaveDefaults();
 
-    // don't leave font resource hanging..
-
     if (ClockFontHandle != INVALID_HANDLE_VALUE)
+    {
         RemoveFontMemResourceEx(ClockFontHandle);
+        ClockFontHandle = INVALID_HANDLE_VALUE;
+    }
 }
 
 //----pull checkin data for either active or past nets --------------------------------------
@@ -357,6 +390,22 @@ void __fastcall TFormMain::CheckinData()
 {
     if (FShuttingDown)
         return;
+
+    ReleaseRESTThread();
+
+    if (FRESTThread)
+    {
+        LogWarn("Previous REST request is still running.");
+
+        // Retry later rather than permanently stopping polling.
+        if (!FShuttingDown && ActiveMode && !CurrentNet.IsEmpty())
+        {
+            RefreshTimer->Interval = RefreshRate * 1000;
+            RefreshTimer->Enabled = true;
+        }
+
+        return;
+    }
 
     try
     {
@@ -388,9 +437,12 @@ void __fastcall TFormMain::CheckinData()
 
         FDMemTable1->DisableControls();
 
-        RESTRequest1->ExecuteAsync(
+        FRESTThread = RESTRequest1->ExecuteAsync(
             [this]()
             {
+                if (FShuttingDown)
+                    return;
+
                 int Status = RESTResponse1->StatusCode;
                 LogInfo("CompletionHandler StatusCode: " + IntToStr(Status));
 
@@ -411,90 +463,152 @@ void __fastcall TFormMain::CheckinData()
                     return;
                 }
 
+                bool ProcessingSucceeded = false;
+                bool CommitStarted = false;
+
                 try
                 {
-                    // post records to the mem table
-
-                    // aliases
                     using State = XML_Checkin_Machine::State;
                     using NamedValues = XML_Checkin_Machine::NamedValues;
 
-                    // quick lambda to write record to mem table
+                    // Create an independent staging dataset.
+                    auto Staging = std::make_unique<TFDMemTable>(nullptr);
 
+                    Staging->FieldDefs->Assign(FDMemTable1->FieldDefs);
+                    Staging->Open();
+
+                    unsigned StagedRecords = 0;
+                    int StagedPointer = -1;
+
+                    // XML parser callback.
                     auto callback = [&](State state, NamedValues &vals)
                     {
                         if (state == State::Checkin)
                         {
-                            if (NewRecords == 0)  // only clear on new records
-                                FDMemTable1->EmptyDataSet();
+                            Staging->Append();
 
-                            NewRecords++;
-
-                            FDMemTable1->Append();
                             for (auto Item : vals)
                             {
-                                TField *field = FDMemTable1->FieldByName(Item.first);
+                                TField *field = Staging->FindField(Item.first);
 
-                                if (!field)  // huh?
+                                if (!field)
+                                {
+                                    LogWarn("Unknown field: " + Item.first);
                                     continue;
+                                }
 
                                 if (field->DataType == TFieldType::ftBoolean)
-                                    field->Value = (Item.second == "Y" ? true : false);
+                                    field->Value = (Item.second == "Y");
                                 else
                                     field->Value = Item.second;
                             }
-                            FDMemTable1->Post();
+
+                            Staging->Post();
+                            StagedRecords++;
                         }
                         else if (state == State::CheckinList)
                         {
                             auto iter = vals.find("Pointer");
+
                             if (iter != vals.end())
-                            {
-                                Pointer = StrToInt(iter->second);
-                                //                                LogInfo("Pointer: " + iter->second);
-                            }
+                                StagedPointer = StrToInt(iter->second);
                             else
-                                Pointer = -1;
+                                StagedPointer = -1;
+
                             for (auto Item : vals)
-                            {
                                 LogNameVal(Item.first, Item.second);
-                            }
                         }
                     };
 
-                    // declare our xml processor
+                    // Parse the complete response into staging.
                     XML_Checkin_Machine machine(callback);
 
-                    // stash the currently selected record serialno
-                    int Selected = FDMemTable1->FieldByName("SerialNo")->AsInteger;
-
-                    // go and process it all
-                    FDMemTable1->BeginBatch();
                     machine.Execute(RESTResponse1->RawBytes);
-                    FDMemTable1->EndBatch();
+
+                    // Parsing succeeded. Preserve the current selection.
+                    int Selected = -1;
+
+                    if (!FDMemTable1->IsEmpty())
+                        Selected = FDMemTable1->FieldByName("SerialNo")->AsInteger;
+
+                    // Begin replacing the displayed dataset.
+                    CommitStarted = true;
+
+                    FDMemTable1->Close();
+                    FDMemTable1->Data = Staging->Data;
+
+
+                    // Commit metadata only after the records have been copied.
+                    NewRecords = StagedRecords;
+                    Pointer = StagedPointer;
+
+                    // Restore the previously selected record.
                     FDMemTable1->First();
 
-                    // reset cursor on previously stored serialno if found
-                    while (!FDMemTable1->Eof)
+                    if (Selected != -1)
                     {
-                        if (FDMemTable1->FieldByName("SerialNo")->AsInteger == Selected)
-                            break;
-                        FDMemTable1->Next();
+                        while (!FDMemTable1->Eof)
+                        {
+                            if (FDMemTable1->FieldByName("SerialNo")->AsInteger == Selected)
+                                break;
+
+                            FDMemTable1->Next();
+                        }
                     }
+
+                    ProcessingSucceeded = true;
+                }
+                catch (const std::exception &e)
+                {
+                    LogError(String("Checkin processing C++ exception: ") + e.what());
                 }
                 catch (Exception &e)
                 {
                     LogExcept(&e);
-                    FDMemTable1->Cancel();
-                    FDMemTable1->EndBatch();
                 }
-                TThread::Queue(nullptr, [this]() { PostProcessing(); });
+                catch (...)
+                {
+                    LogError("Unknown checkin processing exception.");
+                }
+
+                // Handle processing failure without invoking PostProcessing().
+                if (!ProcessingSucceeded)
+                {
+                    if (FDMemTable1->ControlsDisabled())
+                        FDMemTable1->EnableControls();
+
+                    DBGrid1->Enabled = true;
+
+                    if (CommitStarted)
+                    {
+                        StatusBar1->SimpleText =
+                            "Unable to complete checkin refresh. Displayed data may be incomplete.";
+                    }
+                    else
+                    {
+                        StatusBar1->SimpleText = "Unable to process checkin data. Previous data retained.";
+                    }
+
+                    // Retry only when monitoring an active net.
+                    if (!FShuttingDown && ActiveMode && !CurrentNet.IsEmpty())
+                    {
+                        RefreshTimer->Interval = RefreshRate * 1000;
+                        RefreshTimer->Enabled = true;
+                    }
+
+                    return;
+                }
+
+                if (!FShuttingDown)
+                    PostProcessing();
             },
-            true,
-            true,
+            true,   // ASynchronized: callbacks on main thread
+            false,  // AFreeThread: we own the thread object
             [this](TObject *AObject)
             {
-                // should never get to completionerror handler here...
+                if (FShuttingDown)
+                    return;
+
                 Exception *e = dynamic_cast<Exception *>(AObject);
 
                 if (e)
@@ -638,33 +752,43 @@ bool __fastcall TFormMain::CheckUpdate(String &Url, String &VersionText, String 
     if (FShuttingDown)
         return false;
 
-    std::unique_ptr<TXMLDocument> Document;
     Utility::WinVersionQuery wver;
     Utility::VerStr vstr;
 
     vstr = wver.GetStr("FileVersion");
     LogInfo(vstr);
 
-    // REST request
+    // make these vcl components unique ptrs
+    auto Client = std::make_unique<TRESTClient>(nullptr);
+    auto Request = std::make_unique<TRESTRequest>(nullptr);
+    auto Response = std::make_unique<TRESTResponse>(nullptr);
+
+    // must use *this* in constructor if accessing TXMLDocument directly,
+    // otherwise it expects you to use a reference counted interface instead
+
+    auto Document = std::make_unique<TXMLDocument>(this);
+
+    Request->Client = Client.get();
+    Request->Response = Response.get();
+
     try
     {
-        Document = std::make_unique<TXMLDocument>(this);
-        RESTClient1->BaseURL = "https://gajewski.net/update";
-        RESTRequest1->Client = RESTClient1;
-        RESTRequest1->Resource = "Dashboard-Update.php";
-        RESTRequest1->Response = RESTResponse1;
-        RESTRequest1->Params->AddItem(L"maj", IntToStr(vstr.Major), pkGETorPOST);
-        RESTRequest1->Params->AddItem(L"min", IntToStr(vstr.Minor), pkGETorPOST);
-        RESTRequest1->Params->AddItem(L"rel", IntToStr(vstr.Release), pkGETorPOST);
-        RESTRequest1->Params->AddItem(L"bld", IntToStr(vstr.Build), pkGETorPOST);
+        Client->BaseURL = "https://gajewski.net/update";
+        Request->Resource = "Dashboard-Update.php";
+        Request->Params->AddItem(L"maj", IntToStr(vstr.Major), pkGETorPOST);
+        Request->Params->AddItem(L"min", IntToStr(vstr.Minor), pkGETorPOST);
+        Request->Params->AddItem(L"rel", IntToStr(vstr.Release), pkGETorPOST);
+        Request->Params->AddItem(L"bld", IntToStr(vstr.Build), pkGETorPOST);
 
-        RESTRequest1->Execute();
+        Request->Execute();
 
-        if (RESTResponse1->StatusCode == 200)
+        if (Response->StatusCode == 200)
         {
+            LogInfo(Response->Content);
+
             _di_IXMLNode Node;
 
-            Document->LoadFromXML(RESTResponse1->Content);
+            Document->LoadFromXML(Response->Content);
             Document->Active = true;
             Node = Document->DocumentElement;
 
@@ -689,7 +813,7 @@ bool __fastcall TFormMain::CheckUpdate(String &Url, String &VersionText, String 
                 LogWarn("Bad Node: " + Node->NodeName);
         }
         else
-            LogWarn("Bad Status Code: " + IntToStr(RESTResponse1->StatusCode));
+            LogWarn("Bad Status Code: " + IntToStr(Response->StatusCode));
     }
     catch (Exception *err)
     {
@@ -1048,6 +1172,14 @@ void __fastcall TFormMain::ActionLiveNet(TObject *Sender)
     if (FShuttingDown)
         return;
 
+    ReleaseRESTThread();
+
+    if (FRESTThread)
+    {
+        StatusBar1->SimpleText = "Please wait for the current request to finish.";
+        return;
+    }
+
     RefreshTimer->Enabled = false;  // todo: is this needed?
 
     FormActiveNets->ShowModal();
@@ -1072,7 +1204,15 @@ void __fastcall TFormMain::ActPastNetsExecute(TObject *Sender)
     if (FShuttingDown)
         return;
 
-    RefreshTimer->Enabled = false;  // always
+    ReleaseRESTThread();
+
+    if (FRESTThread)
+    {
+        StatusBar1->SimpleText = "Please wait for the current request to finish.";
+        return;
+    }
+
+    RefreshTimer->Enabled = false;
 
     FormPastNets->ShowModal();
 
@@ -1085,7 +1225,49 @@ void __fastcall TFormMain::ActPastNetsExecute(TObject *Sender)
         ShowNetInfo();
         CheckinData();
     }
-    else if (ActiveMode && !CurrentNet.IsEmpty())  // user backed out and so stays on prior active net
+    else if (ActiveMode && !CurrentNet.IsEmpty())
         RefreshTimer->Enabled = true;
+}
+
+//------------------------------------------------------------------------------
+
+void __fastcall TFormMain::ReleaseRESTThread()
+{
+    if (!FRESTThread)
+        return;
+
+    if (!FRESTThread->Finished)
+        return;
+
+    FRESTThread->WaitFor();
+    delete FRESTThread;
+    FRESTThread = nullptr;
+
+    LogInfo("REST execution thread released.");
+}
+
+//------------------------------------------------------------------------------
+
+void __fastcall TFormMain::ShutdownTimerTimer(TObject *Sender)
+{
+    if (!FShuttingDown)
+        return;
+
+    if (FRESTThread)
+    {
+        if (!FRESTThread->Finished)
+            return;
+
+        LogInfo("REST thread finished during shutdown.");
+
+        ReleaseRESTThread();
+    }
+
+    // Stop monitoring before attempting to close again.
+    FShutdownTimer->Enabled = false;
+
+    LogInfo("REST shutdown complete.");
+
+    Close();
 }
 
