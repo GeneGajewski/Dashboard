@@ -20,7 +20,7 @@ object FormMain: TFormMain
   TextHeight = 15
   object PanelTop: TPanel
     Left = 0
-    Top = 30
+    Top = 25
     Width = 1201
     Height = 207
     Align = alTop
@@ -294,16 +294,6 @@ object FormMain: TFormMain
         BoundLabel.Width = 85
         BoundLabel.Height = 15
       end
-      object cbAIM: TCheckBox
-        Left = 559
-        Top = 121
-        Width = 97
-        Height = 17
-        TabStop = False
-        Caption = 'AIM'
-        TabOrder = 12
-        Visible = False
-      end
     end
     object PanelRight: TPanel
       Left = 852
@@ -408,6 +398,16 @@ object FormMain: TFormMain
       Height = 17
       Caption = 'Assassinated'
       TabOrder = 3
+      Visible = False
+    end
+    object dbcbAIM: TDBCheckBox
+      Left = 559
+      Top = 121
+      Width = 117
+      Height = 17
+      Caption = 'AIM'
+      TabOrder = 4
+      Visible = False
     end
   end
   object StatusBar1: TStatusBar
@@ -422,7 +422,7 @@ object FormMain: TFormMain
     Left = 0
     Top = 0
     Width = 1201
-    Height = 30
+    Height = 25
     HelpType = htKeyword
     UseSystemFont = False
     ActionManager = ActionManager1
@@ -443,9 +443,9 @@ object FormMain: TFormMain
   end
   object DBGrid1: TLabeledDbGrid
     Left = 0
-    Top = 237
+    Top = 232
     Width = 1201
-    Height = 433
+    Height = 438
     Align = alClient
     DataSource = DataSource1
     Font.Charset = DEFAULT_CHARSET
@@ -465,7 +465,7 @@ object FormMain: TFormMain
     OnDblClick = DBGrid1DblClick
     OnTitleClick = DBGrid1TitleClick
     BoundLabel.Left = 0
-    BoundLabel.Top = 221
+    BoundLabel.Top = 216
     BoundLabel.Width = 3
     BoundLabel.Height = 15
     OnSortedField = DBGrid1SortedField

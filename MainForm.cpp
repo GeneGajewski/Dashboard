@@ -1244,7 +1244,7 @@ void __fastcall TFormMain::ShowNetInfo()
         edInactivity->Text = FormPastNets->FDMemTabInactivityTimer->AsString;
         dbcbAsassinated->Checked = FormPastNets->FDMemTabAssassinated->AsBoolean;
         edAIMUpdate->Text = FormPastNets->FDMemTabUpdateInterval->AsString;
-        cbAIM->Checked = FormPastNets->FDMemTabAIM->AsBoolean;
+        dbcbAIM->Checked = FormPastNets->FDMemTabAIM->AsBoolean;
         edLastActivity->Text = FormPastNets->FDMemTabLastActivity->AsString;
         edSourceIP->Text = FormPastNets->FDMemTabsrcIP->AsString;
     }
@@ -1258,7 +1258,7 @@ void __fastcall TFormMain::ShowNetInfo()
     edInactivity->Visible = !ActiveMode;
     edAIMUpdate->Visible = !ActiveMode;
     edLastActivity->Visible = !ActiveMode;
-    cbAIM->Visible = !ActiveMode;
+    dbcbAIM->Visible = !ActiveMode;
     dbcbAsassinated->Visible = !ActiveMode;
     edSourceIP->Visible = !ActiveMode;
 

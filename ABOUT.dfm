@@ -10173,14 +10173,18 @@ object AboutBox: TAboutBox
     object lblVersion: TLabel
       Left = 376
       Top = 16
-      Width = 45
-      Height = 4
+      Width = 56
+      Height = 13
       Alignment = taCenter
       Anchors = [akTop, akRight, akBottom]
       Caption = 'lblVersion'
+      Font.Charset = DEFAULT_CHARSET
+      Font.Color = clWindowText
+      Font.Height = -11
+      Font.Name = 'MS Sans Serif'
+      Font.Style = [fsBold]
+      ParentFont = False
       IsControl = True
-      ExplicitLeft = 389
-      ExplicitHeight = 147
     end
     object LinkLabel1: TLinkLabel
       Left = 31

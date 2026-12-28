@@ -52,8 +52,6 @@
 #include <Vcl.ControlList.hpp>
 #include <Vcl.DBCtrls.hpp>
 #include <REST.Types.hpp>
-//#include <System.Net.HttpClient.hpp>
-//#include <System.Net.URLClient.hpp>
 #include <FireDAC.Comp.DataSet.hpp>
 #include <FireDAC.DApt.Intf.hpp>
 #include <FireDAC.DatS.hpp>
@@ -114,8 +112,8 @@ class TFormMain : public TForm
     TLabeledEditEx *edLastActivity;
     TLabeledEditEx *edInactivity;
     TLabeledEditEx *edAIMUpdate;
-    TCheckBox *cbAIM;
     TDBCheckBox *dbcbAsassinated;
+    TDBCheckBox *dbcbAIM;
     void __fastcall MasterTick(TObject *Sender);
     void __fastcall DBGrid1DblClick(TObject *Sender);
     void __fastcall FormClose(TObject *Sender, TCloseAction &Action);

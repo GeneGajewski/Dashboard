@@ -735,7 +735,7 @@ object FormPrefs: TFormPrefs
   object cbStyles: TComboBox
     Left = 8
     Top = 29
-    Width = 145
+    Width = 209
     Height = 23
     AutoCloseUp = True
     Style = csDropDownList
@@ -777,27 +777,27 @@ object FormPrefs: TFormPrefs
     Value = 20
   end
   object rb24: TRadioButton
-    Left = 180
+    Left = 233
     Top = 52
-    Width = 113
-    Height = 17
+    Width = 97
+    Height = 13
     Caption = '24 Hour'
     TabOrder = 5
     OnClick = rb24Click
   end
   object rb12: TRadioButton
-    Left = 180
+    Left = 233
     Top = 29
-    Width = 113
+    Width = 97
     Height = 17
     Caption = '12 Hour'
     TabOrder = 6
     OnClick = rb12Click
   end
   object ckbUTC: TCheckBox
-    Left = 180
+    Left = 233
     Top = 84
-    Width = 97
+    Width = 96
     Height = 17
     Caption = 'UTC'
     TabOrder = 7

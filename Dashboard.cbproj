@@ -6,7 +6,7 @@
         <AppType>Application</AppType>
         <MainSource>Dashboard.cpp</MainSource>
         <Base>True</Base>
-        <Config Condition="'$(Config)'==''">Debug</Config>
+        <Config Condition="'$(Config)'==''">Release</Config>
         <Platform Condition="'$(Platform)'==''">Win64x</Platform>
         <ProjectName Condition="'$(ProjectName)'==''">Dashboard</ProjectName>
         <TargetedPlatforms>1048579</TargetedPlatforms>
@@ -205,8 +205,9 @@
         <Icon_MainIcon>Resources\PC.ico</Icon_MainIcon>
         <UWP_CppLogo44>Resources\PC.ico</UWP_CppLogo44>
         <UWP_CppLogo150>Resources\PC.ico</UWP_CppLogo150>
-        <VerInfo_MinorVer>1</VerInfo_MinorVer>
-        <VerInfo_Keys>CompanyName=WG5ENE;FileDescription=$(MSBuildProjectName);FileVersion=1.1.0.0;InternalName=Dashboard;LegalCopyright=© 2026 All rights reserved;LegalTrademarks=;OriginalFilename=Dashboard.exe;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.2.0.0;Comments=</VerInfo_Keys>
+        <VerInfo_MinorVer>2</VerInfo_MinorVer>
+        <VerInfo_Keys>CompanyName=WG5ENE;FileDescription=$(MSBuildProjectName);FileVersion=1.2.5.0;InternalName=Dashboard;LegalCopyright=© 2026 All rights reserved;LegalTrademarks=;OriginalFilename=Dashboard.exe;ProgramID=com.embarcadero.$(MSBuildProjectName);ProductName=$(MSBuildProjectName);ProductVersion=1.2.5.0;Comments=</VerInfo_Keys>
+        <VerInfo_Release>5</VerInfo_Release>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2)'!=''">
         <Defines>NDEBUG;$(Defines)</Defines>
@@ -237,13 +238,13 @@
     </PropertyGroup>
     <PropertyGroup Condition="'$(Cfg_2_Win64x)'!=''">
         <AppDPIAwarenessMode>PerMonitorV2</AppDPIAwarenessMode>
-        <LinkPackageStatics>rtl.lib;vcl.lib;xmlrtl.lib;bindcomp.lib;dbrtl.lib;bindengine.lib;RESTComponents.lib;CustomIPTransport.lib;Skia.Package.VCL.lib;Skia.Package.RTL.lib;vclimg.lib;vclx.lib;vcldb.lib;vclwinx.lib;dsnap.lib;bindcompvcl.lib;VclSmp.lib;vclFireDAC.lib;FireDAC.lib;FireDACCommonDriver.lib;FireDACCommon.lib;FireDACSqliteDriver.lib;IndyProtocols.lib;IndyCore.lib;IndySystem.lib;vclactnband.lib;vcledge.lib;vclie.lib;soaprtl.lib;inet.lib;soapserver.lib;CodeSiteExpressPkg.lib;DBAwareLabeledComponents.lib</LinkPackageStatics>
+        <LinkPackageStatics>rtl.lib;vcl.lib;xmlrtl.lib;bindcomp.lib;dbrtl.lib;bindengine.lib;RESTComponents.lib;CustomIPTransport.lib;Skia.Package.VCL.lib;Skia.Package.RTL.lib;vclimg.lib;vclx.lib;vcldb.lib;vclwinx.lib;dsnap.lib;bindcompvcl.lib;VclSmp.lib;vclFireDAC.lib;FireDAC.lib;FireDACCommonDriver.lib;FireDACCommon.lib;FireDACSqliteDriver.lib;IndyProtocols.lib;IndyCore.lib;IndySystem.lib;vclactnband.lib;vcledge.lib;vclie.lib;soaprtl.lib;inet.lib;soapserver.lib;CodeSiteExpressPkg.lib;DBAwareLabeledComponents.lib;bcbsmp.lib</LinkPackageStatics>
         <VerInfo_IncludeVerInfo>true</VerInfo_IncludeVerInfo>
         <VerInfo_Locale>1033</VerInfo_Locale>
-        <UsingDelphiRTL>true</UsingDelphiRTL>
         <Icon_MainIcon>Resources\PC.ico</Icon_MainIcon>
         <UWP_CppLogo44>Resources\PC.ico</UWP_CppLogo44>
         <UWP_CppLogo150>Resources\PC.ico</UWP_CppLogo150>
+        <DynamicRTL>false</DynamicRTL>
     </PropertyGroup>
     <ItemGroup>
         <None Include=".clang-format"/>
